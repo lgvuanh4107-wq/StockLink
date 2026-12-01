@@ -1,0 +1,38 @@
+﻿@model IEnumerable<Warehouse>
+@{
+    ViewData["Title"] = L["Danh sách kho"].Value;
+    var isAdmin = User.IsInRole(AppRoles.Admin);
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">@L["Danh sách kho"]</h2>
+    @if (isAdmin)
+    {
+        <a asp-action="Create" class="btn btn-primary">@L["+ Thêm kho"]</a>
+    }
+</div>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>#</th><th>@L["Tên kho"]</th><th>@L["Địa chỉ"]</th><th>@L["Điện thoại"]</th><th>@L["Số loại SP"]</th><th>@L["Thao tác"]</th></tr></thead>
+            <tbody>
+                @foreach (var w in Model)
+                {
+                    <tr>
+                        <td>@w.Id</td>
+                        <td><strong>@w.Name</strong></td>
+                        <td>@w.Address</td>
+                        <td>@w.Phone</td>
+                        <td>@w.Inventories.Count</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@w.Id" class="btn btn-sm btn-info text-white">@L["Chi tiết"]</a>
+                            @if (isAdmin)
+                            {
+                                <a asp-action="Edit" asp-route-id="@w.Id" class="btn btn-sm btn-warning">@L["Sửa"]</a>
+                                <a asp-action="Delete" asp-route-id="@w.Id" class="btn btn-sm btn-danger">@L["Xóa"]</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div></div>

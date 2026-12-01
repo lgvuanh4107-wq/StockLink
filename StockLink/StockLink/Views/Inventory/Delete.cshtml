@@ -1,0 +1,17 @@
+﻿@model InventoryItem
+@{
+    ViewData["Title"] = L["Xóa dòng tồn kho"].Value;
+}
+<h2 class="sl-title text-danger">@L["Xóa dòng tồn kho"]</h2>
+<div class="card sl-card">
+    <div class="card-body">
+        <h5>@L["Bạn có chắc chắn muốn xóa dòng này?"]</h5>
+        <p class="mb-1"><strong>@L["Kho:"]</strong> @Model.Warehouse?.Name</p>
+        <p class="mb-1"><strong>@L["Sản phẩm:"]</strong> @Model.Product?.Name</p>
+        <p class="mb-3"><strong>@L["Số lượng:"]</strong> @Model.Quantity</p>
+        <form asp-action="Delete" method="post">
+            <input type="hidden" asp-for="Id" />
+            <button type="submit" class="btn btn-danger">@L["Xóa"]</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">@L["Hủy"]</a>
+        </form>
+    </div></div>

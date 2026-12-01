@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+    <data name="+ Thêm hàng vào kho" xml:space="preserve"><value>+ Thêm hàng vào kho</value></data>
+  <data name="+ Thêm kho" xml:space="preserve"><value>+ Thêm kho</value></data>
+  <data name="+ Thêm sản phẩm" xml:space="preserve"><value>+ Thêm sản phẩm</value></data>
+  <data name="-- Tất cả các kho --" xml:space="preserve"><value>-- Tất cả các kho --</value></data>
+  <data name="Bạn có chắc chắn muốn xóa dòng này?" xml:space="preserve"><value>Bạn có chắc chắn muốn xóa dòng này?</value></data>
+  <data name="Bạn có chắc chắn muốn xóa kho này?" xml:space="preserve"><value>Bạn có chắc chắn muốn xóa kho này?</value></data>
+  <data name="Bạn có chắc chắn muốn xóa sản phẩm này?" xml:space="preserve"><value>Bạn có chắc chắn muốn xóa sản phẩm này?</value></data>
+  <data name="Bạn không có quyền truy cập chức năng này" xml:space="preserve"><value>Bạn không có quyền truy cập chức năng này</value></data>
+  <data name="Bỏ lọc" xml:space="preserve"><value>Bỏ lọc</value></data>
+  <data name="Chi tiết" xml:space="preserve"><value>Chi tiết</value></data>
+  <data name="Chi tiết kho" xml:space="preserve"><value>Chi tiết kho</value></data>
+  <data name="Chi tiết sản phẩm" xml:space="preserve"><value>Chi tiết sản phẩm</value></data>
+  <data name="Các dòng tồn kho của sản phẩm này cũng sẽ bị xóa." xml:space="preserve"><value>Các dòng tồn kho của sản phẩm này cũng sẽ bị xóa.</value></data>
+  <data name="Cảnh báo sắp hết hàng (dưới 20)" xml:space="preserve"><value>Cảnh báo sắp hết hàng (dưới 20)</value></data>
+  <data name="Cập nhật" xml:space="preserve"><value>Cập nhật</value></data>
+  <data name="Cập nhật SL" xml:space="preserve"><value>Cập nhật SL</value></data>
+  <data name="Cập nhật số lượng" xml:space="preserve"><value>Cập nhật số lượng</value></data>
+  <data name="Cập nhật số lượng tồn" xml:space="preserve"><value>Cập nhật số lượng tồn</value></data>
+  <data name="Danh mục" xml:space="preserve"><value>Danh mục</value></data>
+  <data name="Danh mục:" xml:space="preserve"><value>Danh mục:</value></data>
+  <data name="Danh sách kho" xml:space="preserve"><value>Danh sách kho</value></data>
+  <data name="Danh sách sản phẩm" xml:space="preserve"><value>Danh sách sản phẩm</value></data>
+  <data name="Danh sách tài khoản" xml:space="preserve"><value>Danh sách tài khoản</value></data>
+  <data name="Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Email hoặc mật khẩu không đúng." xml:space="preserve"><value>Email hoặc mật khẩu không đúng.</value></data>
+  <data name="Email không hợp lệ" xml:space="preserve"><value>Email không hợp lệ</value></data>
+  <data name="Ghi nhớ đăng nhập" xml:space="preserve"><value>Ghi nhớ đăng nhập</value></data>
+  <data name="Giá (VNĐ)" xml:space="preserve"><value>Giá (VNĐ)</value></data>
+  <data name="Giá phải từ 0 trở lên" xml:space="preserve"><value>Giá phải từ 0 trở lên</value></data>
+  <data name="Giá:" xml:space="preserve"><value>Giá:</value></data>
+  <data name="Hàng tồn trong kho" xml:space="preserve"><value>Hàng tồn trong kho</value></data>
+  <data name="Họ tên" xml:space="preserve"><value>Họ tên</value></data>
+  <data name="Hủy" xml:space="preserve"><value>Hủy</value></data>
+  <data name="Kho" xml:space="preserve"><value>Kho</value></data>
+  <data name="Kho chưa có hàng." xml:space="preserve"><value>Kho chưa có hàng.</value></data>
+  <data name="Kho:" xml:space="preserve"><value>Kho:</value></data>
+  <data name="Không có dữ liệu." xml:space="preserve"><value>Không có dữ liệu.</value></data>
+  <data name="Không có mặt hàng nào sắp hết." xml:space="preserve"><value>Không có mặt hàng nào sắp hết.</value></data>
+  <data name="Không có quyền truy cập" xml:space="preserve"><value>Không có quyền truy cập</value></data>
+  <data name="Lưu" xml:space="preserve"><value>Lưu</value></data>
+  <data name="Lọc" xml:space="preserve"><value>Lọc</value></data>
+  <data name="Mã SP" xml:space="preserve"><value>Mã SP</value></data>
+  <data name="Mã SP:" xml:space="preserve"><value>Mã SP:</value></data>
+  <data name="Mã sản phẩm đã tồn tại" xml:space="preserve"><value>Mã sản phẩm đã tồn tại</value></data>
+  <data name="Mật khẩu" xml:space="preserve"><value>Mật khẩu</value></data>
+  <data name="Nhân viên kho" xml:space="preserve"><value>Nhân viên kho</value></data>
+  <data name="Quay lại danh sách" xml:space="preserve"><value>Quay lại danh sách</value></data>
+  <data name="Quản lý kho" xml:space="preserve"><value>Quản lý kho</value></data>
+  <data name="Quản trị viên" xml:space="preserve"><value>Quản trị viên</value></data>
+  <data name="Sản phẩm" xml:space="preserve"><value>Sản phẩm</value></data>
+  <data name="Sản phẩm chưa có trong kho nào." xml:space="preserve"><value>Sản phẩm chưa có trong kho nào.</value></data>
+  <data name="Sản phẩm này đã có trong kho, hãy dùng chức năng Cập nhật số lượng." xml:space="preserve"><value>Sản phẩm này đã có trong kho, hãy dùng chức năng Cập nhật số lượng.</value></data>
+  <data name="Sản phẩm:" xml:space="preserve"><value>Sản phẩm:</value></data>
+  <data name="Số kho" xml:space="preserve"><value>Số kho</value></data>
+  <data name="Số loại SP" xml:space="preserve"><value>Số loại SP</value></data>
+  <data name="Số lượng" xml:space="preserve"><value>Số lượng</value></data>
+  <data name="Số lượng mới" xml:space="preserve"><value>Số lượng mới</value></data>
+  <data name="Số lượng phải từ 0 trở lên" xml:space="preserve"><value>Số lượng phải từ 0 trở lên</value></data>
+  <data name="Số lượng phải từ 0 trở lên." xml:space="preserve"><value>Số lượng phải từ 0 trở lên.</value></data>
+  <data name="Số lượng:" xml:space="preserve"><value>Số lượng:</value></data>
+  <data name="Số sản phẩm" xml:space="preserve"><value>Số sản phẩm</value></data>
+  <data name="Sửa" xml:space="preserve"><value>Sửa</value></data>
+  <data name="Sửa kho" xml:space="preserve"><value>Sửa kho</value></data>
+  <data name="Sửa sản phẩm" xml:space="preserve"><value>Sửa sản phẩm</value></data>
+  <data name="Sửa thông tin kho" xml:space="preserve"><value>Sửa thông tin kho</value></data>
+  <data name="Thao tác" xml:space="preserve"><value>Thao tác</value></data>
+  <data name="Thêm hàng vào kho" xml:space="preserve"><value>Thêm hàng vào kho</value></data>
+  <data name="Thêm kho" xml:space="preserve"><value>Thêm kho</value></data>
+  <data name="Thêm kho mới" xml:space="preserve"><value>Thêm kho mới</value></data>
+  <data name="Thêm sản phẩm" xml:space="preserve"><value>Thêm sản phẩm</value></data>
+  <data name="Thêm sản phẩm mới" xml:space="preserve"><value>Thêm sản phẩm mới</value></data>
+  <data name="Thêm sản phẩm vào kho" xml:space="preserve"><value>Thêm sản phẩm vào kho</value></data>
+  <data name="Toàn bộ {0} dòng tồn kho của kho này cũng sẽ bị xóa." xml:space="preserve"><value>Toàn bộ {0} dòng tồn kho của kho này cũng sẽ bị xóa.</value></data>
+  <data name="Trang chủ" xml:space="preserve"><value>Trang chủ</value></data>
+  <data name="Trường này là bắt buộc" xml:space="preserve"><value>Trường này là bắt buộc</value></data>
+  <data name="Tài khoản" xml:space="preserve"><value>Tài khoản</value></data>
+  <data name="Tài khoản demo:" xml:space="preserve"><value>Tài khoản demo:</value></data>
+  <data name="Tên kho" xml:space="preserve"><value>Tên kho</value></data>
+  <data name="Tên kho:" xml:space="preserve"><value>Tên kho:</value></data>
+  <data name="Tên sản phẩm" xml:space="preserve"><value>Tên sản phẩm</value></data>
+  <data name="Tên:" xml:space="preserve"><value>Tên:</value></data>
+  <data name="Tối đa {1} ký tự" xml:space="preserve"><value>Tối đa {1} ký tự</value></data>
+  <data name="Tồn kho" xml:space="preserve"><value>Tồn kho</value></data>
+  <data name="Tồn kho theo từng kho" xml:space="preserve"><value>Tồn kho theo từng kho</value></data>
+  <data name="Tổng quan hệ thống" xml:space="preserve"><value>Tổng quan hệ thống</value></data>
+  <data name="Tổng số lượng tồn" xml:space="preserve"><value>Tổng số lượng tồn</value></data>
+  <data name="VNĐ" xml:space="preserve"><value>VNĐ</value></data>
+  <data name="Vai trò" xml:space="preserve"><value>Vai trò</value></data>
+  <data name="Vui lòng liên hệ quản trị viên hoặc đăng nhập bằng tài khoản khác." xml:space="preserve"><value>Vui lòng liên hệ quản trị viên hoặc đăng nhập bằng tài khoản khác.</value></data>
+  <data name="Vui lòng nhập email" xml:space="preserve"><value>Vui lòng nhập email</value></data>
+  <data name="Vui lòng nhập mã sản phẩm" xml:space="preserve"><value>Vui lòng nhập mã sản phẩm</value></data>
+  <data name="Vui lòng nhập mật khẩu" xml:space="preserve"><value>Vui lòng nhập mật khẩu</value></data>
+  <data name="Vui lòng nhập tên kho" xml:space="preserve"><value>Vui lòng nhập tên kho</value></data>
+  <data name="Vui lòng nhập tên sản phẩm" xml:space="preserve"><value>Vui lòng nhập tên sản phẩm</value></data>
+  <data name="Vui lòng nhập đơn vị tính" xml:space="preserve"><value>Vui lòng nhập đơn vị tính</value></data>
+  <data name="Vui lòng nhập địa chỉ" xml:space="preserve"><value>Vui lòng nhập địa chỉ</value></data>
+  <data name="Về trang chủ" xml:space="preserve"><value>Về trang chủ</value></data>
+  <data name="Xem danh sách kho" xml:space="preserve"><value>Xem danh sách kho</value></data>
+  <data name="Xem danh sách sản phẩm" xml:space="preserve"><value>Xem danh sách sản phẩm</value></data>
+  <data name="Xem tồn kho" xml:space="preserve"><value>Xem tồn kho</value></data>
+  <data name="Xin chào" xml:space="preserve"><value>Xin chào</value></data>
+  <data name="Xóa" xml:space="preserve"><value>Xóa</value></data>
+  <data name="Xóa dòng tồn kho" xml:space="preserve"><value>Xóa dòng tồn kho</value></data>
+  <data name="Xóa kho" xml:space="preserve"><value>Xóa kho</value></data>
+  <data name="Xóa sản phẩm" xml:space="preserve"><value>Xóa sản phẩm</value></data>
+  <data name="Điện thoại" xml:space="preserve"><value>Điện thoại</value></data>
+  <data name="Điện thoại:" xml:space="preserve"><value>Điện thoại:</value></data>
+  <data name="Đã cập nhật kho." xml:space="preserve"><value>Đã cập nhật kho.</value></data>
+  <data name="Đã cập nhật sản phẩm." xml:space="preserve"><value>Đã cập nhật sản phẩm.</value></data>
+  <data name="Đã cập nhật số lượng tồn kho." xml:space="preserve"><value>Đã cập nhật số lượng tồn kho.</value></data>
+  <data name="Đã thêm kho mới." xml:space="preserve"><value>Đã thêm kho mới.</value></data>
+  <data name="Đã thêm sản phẩm mới." xml:space="preserve"><value>Đã thêm sản phẩm mới.</value></data>
+  <data name="Đã thêm sản phẩm vào kho." xml:space="preserve"><value>Đã thêm sản phẩm vào kho.</value></data>
+  <data name="Đã xóa dòng tồn kho." xml:space="preserve"><value>Đã xóa dòng tồn kho.</value></data>
+  <data name="Đã xóa kho." xml:space="preserve"><value>Đã xóa kho.</value></data>
+  <data name="Đã xóa sản phẩm." xml:space="preserve"><value>Đã xóa sản phẩm.</value></data>
+  <data name="Đăng nhập" xml:space="preserve"><value>Đăng nhập</value></data>
+  <data name="Đăng nhập StockLink" xml:space="preserve"><value>Đăng nhập StockLink</value></data>
+  <data name="Đăng xuất" xml:space="preserve"><value>Đăng xuất</value></data>
+  <data name="Đơn vị" xml:space="preserve"><value>Đơn vị</value></data>
+  <data name="Đơn vị:" xml:space="preserve"><value>Đơn vị:</value></data>
+  <data name="Địa chỉ" xml:space="preserve"><value>Địa chỉ</value></data>
+  <data name="Địa chỉ:" xml:space="preserve"><value>Địa chỉ:</value></data>
+</root>

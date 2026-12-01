@@ -1,0 +1,10 @@
+﻿@{
+    var current = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+}
+<div class="btn-group btn-group-sm me-3" role="group" aria-label="Language">
+    <a class="btn @(current == "vi" ? "btn-light" : "btn-outline-light")"
+       asp-controller="Culture" asp-action="Set" asp-route-culture="vi" asp-route-returnUrl="@returnUrl">VI</a>
+    <a class="btn @(current == "en" ? "btn-light" : "btn-outline-light")"
+       asp-controller="Culture" asp-action="Set" asp-route-culture="en" asp-route-returnUrl="@returnUrl">EN</a>
+</div>

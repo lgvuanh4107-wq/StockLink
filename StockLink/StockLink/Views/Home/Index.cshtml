@@ -1,0 +1,63 @@
+﻿@model DashboardViewModel
+@{
+    ViewData["Title"] = L["Trang chủ"].Value;
+}
+
+<h2 class="sl-title">@L["Tổng quan hệ thống"]</h2>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted">@L["Số kho"]</div>
+                <div class="num">@Model.WarehouseCount</div>
+                <a asp-controller="Warehouses" asp-action="Index">@L["Xem danh sách kho"] &rarr;</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted">@L["Số sản phẩm"]</div>
+                <div class="num">@Model.ProductCount</div>
+                <a asp-controller="Products" asp-action="Index">@L["Xem danh sách sản phẩm"] &rarr;</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted">@L["Tổng số lượng tồn"]</div>
+                <div class="num">@Model.TotalQuantity.ToString("N0", System.Globalization.CultureInfo.CurrentUICulture)</div>
+                <a asp-controller="Inventory" asp-action="Index">@L["Xem tồn kho"] &rarr;</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card sl-card">
+    <div class="card-body">
+        <h5 class="text-danger">@L["Cảnh báo sắp hết hàng (dưới 20)"]</h5>
+        @if (!Model.LowStock.Any())
+        {
+            <p class="text-muted mb-0">@L["Không có mặt hàng nào sắp hết."]</p>
+        }
+        else
+        {
+            <table class="table table-hover mb-0">
+                <thead><tr><th>@L["Kho"]</th><th>@L["Mã SP"]</th><th>@L["Sản phẩm"]</th><th>@L["Số lượng"]</th></tr></thead>
+                <tbody>
+                    @foreach (var i in Model.LowStock)
+                    {
+                        <tr>
+                            <td>@i.Warehouse?.Name</td>
+                            <td>@i.Product?.Code</td>
+                            <td>@i.Product?.Name</td>
+                            <td><span class="badge bg-danger">@i.Quantity</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

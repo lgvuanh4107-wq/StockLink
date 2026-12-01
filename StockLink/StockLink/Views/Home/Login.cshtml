@@ -1,0 +1,45 @@
+﻿@model LoginViewModel
+@{
+    ViewData["Title"] = L["Đăng nhập"].Value;
+}
+
+<div class="sl-login-wrap">
+    <div class="card sl-card">
+        <div class="card-body p-4">
+            <h3 class="sl-title text-center">@L["Đăng nhập StockLink"]</h3>
+            <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autofocus />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" />
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
+                <div class="form-check mb-3">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label"></label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">@L["Đăng nhập"]</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card sl-card mt-3">
+        <div class="card-body small">
+            <strong>@L["Tài khoản demo:"]</strong>
+            <ul class="mb-0">
+                <li>Admin: admin@@stocklink.com / Admin@@123</li>
+                <li>@L["Quản lý kho"]: manager@@stocklink.com / Manager@@123</li>
+                <li>@L["Nhân viên kho"]: staff@@stocklink.com / Staff@@123</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

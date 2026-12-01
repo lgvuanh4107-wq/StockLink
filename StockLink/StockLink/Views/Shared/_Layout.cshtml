@@ -1,0 +1,83 @@
+﻿@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+    string Active(string c) => ctrl == c ? "active" : "";
+    string RoleName() =>
+        User.IsInRole(AppRoles.Admin) ? L["Quản trị viên"].Value :
+        User.IsInRole(AppRoles.Manager) ? L["Quản lý kho"].Value :
+        User.IsInRole(AppRoles.Staff) ? L["Nhân viên kho"].Value : "";
+}
+<!DOCTYPE html>
+<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - StockLink</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark sl-navbar">
+            <div class="container">
+                <a class="navbar-brand fw-bold" asp-controller="Home" asp-action="Index">
+                    <span class="sl-logo">SL</span>StockLink
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <ul class="navbar-nav me-auto">
+                            <li class="nav-item"><a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">@L["Trang chủ"]</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Warehouses")" asp-controller="Warehouses" asp-action="Index">@L["Kho"]</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Products")" asp-controller="Products" asp-action="Index">@L["Sản phẩm"]</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Inventory")" asp-controller="Inventory" asp-action="Index">@L["Tồn kho"]</a></li>
+                            @if (User.IsInRole(AppRoles.Admin))
+                            {
+                                <li class="nav-item"><a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index">@L["Tài khoản"]</a></li>
+                            }
+                        </ul>
+                        <div class="d-flex align-items-center text-white">
+                            <partial name="_LanguageSwitcher" />
+                            <span class="me-2">@L["Xin chào"], <strong>@User.Identity!.Name</strong></span>
+                            <span class="badge bg-light text-primary me-3">@RoleName()</span>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="mb-0">
+                                <button type="submit" class="btn btn-sm btn-outline-light">@L["Đăng xuất"]</button>
+                            </form>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="navbar-nav ms-auto">
+                            <li class="nav-item"><partial name="_LanguageSwitcher" /></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="Login">@L["Đăng nhập"]</a></li>
+                        </ul>
+                    }
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container py-4">
+        <main role="main">
+            @if (TempData["Success"] is string msg)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @msg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="footer text-center">
+        StockLink &copy; @DateTime.Now.Year - Warehouse Chain Management System (Logistics)
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

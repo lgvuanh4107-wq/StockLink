@@ -1,0 +1,21 @@
+﻿@model List<UserRowViewModel>
+@{
+    ViewData["Title"] = L["Tài khoản"].Value;
+}
+<h2 class="sl-title">@L["Danh sách tài khoản"]</h2>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>@L["Họ tên"]</th><th>@L["Email"]</th><th>@L["Vai trò"]</th></tr></thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    <tr>
+                        <td>@u.FullName</td>
+                        <td>@u.Email</td>
+                        <td><span class="badge bg-primary">@u.Roles</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div></div>

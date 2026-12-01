@@ -1,0 +1,38 @@
+﻿@model IEnumerable<Product>
+@{
+    ViewData["Title"] = L["Danh sách sản phẩm"].Value;
+    var canEdit = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Manager);
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">@L["Danh sách sản phẩm"]</h2>
+    @if (canEdit)
+    {
+        <a asp-action="Create" class="btn btn-primary">@L["+ Thêm sản phẩm"]</a>
+    }
+</div>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>@L["Mã SP"]</th><th>@L["Tên sản phẩm"]</th><th>@L["Danh mục"]</th><th>@L["Đơn vị"]</th><th>@L["Giá (VNĐ)"]</th><th>@L["Thao tác"]</th></tr></thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td>@p.Code</td>
+                        <td><strong>@p.Name</strong></td>
+                        <td>@p.Category?.Name</td>
+                        <td>@p.Unit</td>
+                        <td>@p.Price.ToString("N0", System.Globalization.CultureInfo.CurrentUICulture)</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-info text-white">@L["Chi tiết"]</a>
+                            @if (canEdit)
+                            {
+                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-warning">@L["Sửa"]</a>
+                                <a asp-action="Delete" asp-route-id="@p.Id" class="btn btn-sm btn-danger">@L["Xóa"]</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div></div>
