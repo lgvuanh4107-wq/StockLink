@@ -1,0 +1,189 @@
+@model CoordinationViewModel
+@{
+    ViewData["Title"] = "Supply Chain Coordination";
+
+    string HealthBadgeClass(StockHealthStatus s) => s switch
+    {
+        StockHealthStatus.OutOfStock => "bg-danger",
+        StockHealthStatus.CriticalLow => "bg-warning text-dark",
+        StockHealthStatus.LowStock => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+
+    string HealthLabel(StockHealthStatus s) => s switch
+    {
+        StockHealthStatus.OutOfStock => "Out of Stock",
+        StockHealthStatus.CriticalLow => "Critical Low",
+        StockHealthStatus.LowStock => "Low Stock",
+        _ => s.ToString()
+    };
+
+    var sel = Model.Selected;
+}
+
+<div class="mb-3">
+    <h2 class="sl-title mb-0">Supply Chain Coordination &amp; Emergency Replenishment</h2>
+    <div class="text-muted small">Rank donor facilities by transit time and dispatch multi-source urgent transfers.</div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-bold">Active Chain Shortage Queue (@Model.Shortages.Count)</div>
+    <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Facility</th>
+                    <th>Product</th>
+                    <th class="text-end">Available</th>
+                    <th class="text-end">Min</th>
+                    <th class="text-end">Days of Supply</th>
+                    <th>Status</th>
+                    <th class="text-end pe-3"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in Model.Shortages)
+                {
+                    var isSel = sel != null && sel.FacilityId == a.FacilityId && sel.ProductId == a.ProductId;
+                    <tr class="@(isSel ? "table-primary" : "")">
+                        <td class="ps-3">@a.FacilityCode — @a.FacilityName</td>
+                        <td>@a.ProductCode — @a.ProductName</td>
+                        <td class="text-end">@a.AvailableStock.ToString("N0")</td>
+                        <td class="text-end">@a.MinStock.ToString("N0")</td>
+                        <td class="text-end">@(a.DaysOfSupply.HasValue ? $"{a.DaysOfSupply.Value:0.0} d" : "-")</td>
+                        <td><span class="badge @HealthBadgeClass(a.Status)">@HealthLabel(a.Status)</span></td>
+                        <td class="text-end pe-3">
+                            <a asp-action="Index" asp-route-targetFacilityId="@a.FacilityId" asp-route-productId="@a.ProductId"
+                               class="btn btn-sm @(isSel ? "btn-primary disabled" : "btn-outline-primary")">@(isSel ? "Selected" : "Select")</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Shortages.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">No active shortages across the chain.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (sel != null)
+{
+    <div class="card shadow-sm mb-4 border-@(sel.Status == StockHealthStatus.OutOfStock ? "danger" : "warning")">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Target Facility Situation</span>
+            <span class="badge @HealthBadgeClass(sel.Status)">@HealthLabel(sel.Status)</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="text-muted small">Target Facility</div>
+                    <div class="fw-bold">@sel.FacilityCode — @sel.FacilityName <span class="text-muted">(@sel.Province)</span></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted small">Product</div>
+                    <div class="fw-bold">@sel.ProductCode — @sel.ProductName <span class="badge bg-light text-dark border">@sel.StorageType</span></div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">Current Available</div>
+                    <div class="fs-5 fw-bold">@sel.AvailableStock.ToString("N0") <small class="text-muted">@sel.Unit</small></div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">Incoming (Approved / In-Transit)</div>
+                    <div class="fs-5 fw-bold text-primary">@Model.InTransitOrApprovedQty.ToString("N0")</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">Effective Daily Demand</div>
+                    <div class="fs-5 fw-bold @(sel.IsDemandSurge ? "text-danger" : "")">@sel.EffectiveDailyDemand.ToString("0.0")</div>
+                    <div class="small text-muted">3d: @sel.AvgDailySales3d.ToString("0.0") / 7d avg: @sel.AvgDailySales7d.ToString("0.0")
+                        @if (sel.IsDemandSurge) { <span class="badge bg-danger ms-1">Surge</span> }
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small">Min / Target Stock</div>
+                    <div class="fs-5 fw-bold">@sel.MinStock.ToString("N0") / @sel.TargetStock.ToString("N0")</div>
+                </div>
+                <div class="col-12">
+                    <div class="alert alert-@(Model.NetShortageToTarget > 0 ? "danger" : "success") mb-0 d-flex flex-wrap justify-content-between">
+                        <span><strong>Net Replenishment Needed:</strong> @Model.NetShortageToTarget.ToString("N0") @sel.Unit</span>
+                        <span class="small">Minimum safety gap: @Model.MinimumSafetyGap.ToString("N0")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header fw-bold">Donor Source Ranking &amp; Dispatch</div>
+        @if (!Model.Donors.Any())
+        {
+            <div class="card-body text-muted">No eligible donor facility has a safe transferable surplus of this product.</div>
+        }
+        else
+        {
+            <form asp-action="DispatchTransfers" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="TargetFacilityId" value="@sel.FacilityId" />
+                <input type="hidden" name="ProductId" value="@sel.ProductId" />
+
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">#</th>
+                                <th>Donor</th>
+                                <th class="text-end">Transit Time</th>
+                                <th class="text-end">Current Available</th>
+                                <th class="text-end">Protected Min</th>
+                                <th class="text-end">Safe Surplus</th>
+                                <th class="text-end pe-3" style="width: 160px;">Transfer Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Donors.Count; i++)
+                            {
+                                var d = Model.Donors[i];
+                                <tr>
+                                    <td class="ps-3">@(i + 1)</td>
+                                    <td>
+                                        <input type="hidden" name="Donors[@i].FromFacilityId" value="@d.FromFacilityId" />
+                                        <div class="fw-bold">@d.FacilityCode — @d.FacilityName</div>
+                                        <span class="badge @(d.FacilityType == FacilityType.DistributionCenter ? "bg-dark" : "bg-secondary")">@(d.FacilityType == FacilityType.DistributionCenter ? "Distribution Center" : "Supermarket")</span>
+                                        <span class="small text-muted ms-1">@d.Province</span>
+                                    </td>
+                                    <td class="text-end">@d.TransitDays.ToString("0.0#") days</td>
+                                    <td class="text-end">@d.AvailableStock.ToString("N0")</td>
+                                    <td class="text-end">@d.ProtectedMinStock.ToString("N0")</td>
+                                    <td class="text-end fw-bold">@d.TransferableSurplus.ToString("N0")</td>
+                                    <td class="text-end pe-3">
+                                        <input type="number" class="form-control form-control-sm text-end" min="0" max="@d.TransferableSurplus"
+                                               name="Donors[@i].TransferQuantity" value="@d.TransferQuantity" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="card-body border-top">
+                    <div class="small text-muted mb-2">Suggested allocation: @Model.TotalSuggestedQty.ToString("N0") of @Model.NetShortageToTarget.ToString("N0") needed.
+                        @if (Model.TotalSuggestedQty < Model.NetShortageToTarget)
+                        {
+                            <span class="text-danger">Donor surplus is insufficient to cover the full shortage.</span>
+                        }
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="IsUrgent" name="IsUrgent" value="true" @(Model.IsUrgent ? "checked" : "") />
+                        <label class="form-check-label" for="IsUrgent">Mark as urgent</label>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="Reason">Reason</label>
+                        <input type="text" class="form-control" id="Reason" name="Reason" maxlength="500" value="@Model.Reason" />
+                    </div>
+                    <button type="submit" class="btn btn-danger">Create &amp; Approve Transfer Order(s)</button>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Back to Dashboard</a>
+                </div>
+            </form>
+        }
+    </div>
+}
