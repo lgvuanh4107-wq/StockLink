@@ -1,0 +1,281 @@
+@model ReceiptDetailsViewModel
+@{
+    ViewData["Title"] = $"Receipt {Model.Receipt.Code}";
+    var r = Model.Receipt;
+
+    string StatusBadgeClass(DocumentStatus s) => s switch
+    {
+        DocumentStatus.Completed => "bg-success",
+        DocumentStatus.PendingApproval => "bg-warning text-dark",
+        DocumentStatus.Rejected => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(DocumentStatus s) => s switch
+    {
+        DocumentStatus.PendingApproval => "Pending Approval",
+        _ => s.ToString()
+    };
+
+    string StorageBadgeClass(StorageType s) => s switch
+    {
+        StorageType.Chilled => "bg-info text-dark",
+        StorageType.Frozen => "bg-primary",
+        _ => "bg-secondary"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">
+            Receipt @r.Code
+            <span class="badge @StatusBadgeClass(r.Status) fs-6 align-middle ms-2">@StatusLabel(r.Status)</span>
+        </h2>
+        <small class="text-muted">
+            Facility: <strong>@r.Facility?.Code &mdash; @r.Facility?.Name</strong>
+            &bull; Supplier: <strong>@r.Supplier?.Code &mdash; @r.Supplier?.Name</strong>
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        @if (Model.CanSubmit)
+        {
+            <form asp-action="Submit" asp-route-id="@r.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Submit receipt @r.Code for Facility Manager approval?');">
+                <button type="submit" class="btn btn-primary">Submit for Approval</button>
+            </form>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to Receipts</a>
+    </div>
+</div>
+
+@if (Model.HasShelfLifeException)
+{
+    <div class="alert alert-warning border-start border-4 border-warning">
+        <strong>Shelf-Life Exception Required (&lt; @((Model.MinNormalRatio * 100).ToString("0.#"))% remaining shelf life):</strong>
+        One or more line items have remaining shelf life between <strong>1/3</strong> and <strong>2/3</strong>.
+        Facility Manager review and an explicit confirmation note are required before approving this receipt.
+    </div>
+}
+
+@if (Model.IsSameUserMakerCheckerBlocked)
+{
+    <div class="alert alert-info border-start border-4 border-info">
+        <strong>Maker-Checker Policy:</strong> You created this receipt, so another Facility Manager must review and approve/reject it.
+    </div>
+}
+
+<!-- Receipt Header Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card sl-card h-100">
+            <div class="card-body">
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Receipt Code</div>
+                    <div class="col-sm-8 font-monospace fw-bold">@r.Code</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Distribution Center</div>
+                    <div class="col-sm-8"><span class="font-monospace">@r.Facility?.Code</span> &mdash; @r.Facility?.Name</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Supplier</div>
+                    <div class="col-sm-8"><span class="font-monospace">@r.Supplier?.Code</span> &mdash; @r.Supplier?.Name</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Created By / At (VN)</div>
+                    <div class="col-sm-8">
+                        @r.CreatedBy?.FullName
+                        <span class="text-muted font-monospace ms-1">(@r.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span>
+                    </div>
+                </div>
+                @if (r.ApprovedBy != null && r.ApprovedAt.HasValue)
+                {
+                    <div class="row mb-2">
+                        <div class="col-sm-4 text-muted">@(r.Status == DocumentStatus.Rejected ? "Rejected By / At (VN)" : "Approved By / At (VN)")</div>
+                        <div class="col-sm-8">
+                            @r.ApprovedBy.FullName
+                            <span class="text-muted font-monospace ms-1">(@r.ApprovedAt.Value.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span>
+                        </div>
+                    </div>
+                }
+                <div class="row">
+                    <div class="col-sm-4 text-muted">Note</div>
+                    <div class="col-sm-8">@(r.Note ?? "-")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat mb-3">
+            <div class="card-body">
+                <div class="text-muted small">Total Receipt Value</div>
+                <div class="num fs-3">@Model.TotalValue.ToString("N0") <span class="fs-6 fw-normal text-muted">VND</span></div>
+            </div>
+        </div>
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted small">Total Units Across @Model.Lines.Count Line(s)</div>
+                <div class="num">@Model.Lines.Sum(l => l.Item.Quantity).ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Manager Approval / Rejection Panel -->
+@if (Model.CanApproveOrReject)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-7">
+            <div class="card sl-card border-start border-4 border-success h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-success mb-2">Approve Goods Receipt</h5>
+                    <p class="small text-muted mb-3">
+                        Approving will create/update Batch &amp; StockLot balances at <strong>@r.Facility?.Code</strong> and record Stock Card movements.
+                    </p>
+                    <form asp-action="Approve" asp-route-id="@r.Id" method="post"
+                          onsubmit="return confirm('Approve receipt @r.Code and post quantities into inventory?');">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">
+                                Approval Note @(Model.HasShelfLifeException ? "(Required for < 2/3 Shelf-Life Exception)" : "(Optional)")
+                            </label>
+                            <input type="text"
+                                   name="approvalNote"
+                                   class="form-control form-control-sm"
+                                   placeholder="@(Model.HasShelfLifeException ? "Confirm exception approval reason for < 2/3 shelf-life items..." : "Optional approval remark...")"
+                                   required="@Model.HasShelfLifeException" />
+                        </div>
+                        <button type="submit" class="btn btn-success">Approve Receipt</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card sl-card border-start border-4 border-danger h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-danger mb-2">Reject Goods Receipt</h5>
+                    <p class="small text-muted mb-3">
+                        Rejecting will close this receipt without modifying stock balances.
+                    </p>
+                    <form asp-action="Reject" asp-route-id="@r.Id" method="post"
+                          onsubmit="return confirm('Reject receipt @r.Code?');">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Rejection Reason (Required)</label>
+                            <input type="text" name="rejectionReason" class="form-control form-control-sm" placeholder="Reason for rejecting shipment..." required />
+                        </div>
+                        <button type="submit" class="btn btn-outline-danger">Reject</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Line Items Table -->
+<h5 class="sl-title">Receipt Line Items</h5>
+<div class="card sl-card mb-4">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Product</th>
+                        <th>Batch Number</th>
+                        <th>Mfg / Expiry Date</th>
+                        <th>Remaining Shelf Life</th>
+                        <th>Shelf-Life Policy</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Unit Cost</th>
+                        <th class="text-end pe-3">Line Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in Model.Lines)
+                    {
+                        var item = line.Item;
+                        var p = item.Product;
+                        <tr class="@(line.ShelfLifeStatus == ShelfLifeCheckStatus.ExceptionRequired ? "table-warning" : line.ShelfLifeStatus == ShelfLifeCheckStatus.BelowMinimum ? "table-danger" : "")">
+                            <td class="ps-3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="font-monospace small fw-semibold text-primary">@p?.Code</span>
+                                    @if (p != null)
+                                    {
+                                        <span class="badge @StorageBadgeClass(p.StorageType)">@p.StorageType</span>
+                                    }
+                                </div>
+                                <div><strong>@p?.Name</strong> <span class="text-muted small">(@p?.Unit)</span></div>
+                            </td>
+                            <td class="font-monospace fw-semibold">@item.BatchNumber</td>
+                            <td class="small text-nowrap">
+                                <div><span class="text-muted">Mfg:</span> @item.ManufactureDate.ToString("yyyy-MM-dd")</div>
+                                <div><span class="text-muted">Exp:</span> <strong>@item.ExpiryDate.ToString("yyyy-MM-dd")</strong></div>
+                            </td>
+                            <td class="small text-nowrap">
+                                <div class="fw-semibold">@((line.RemainingRatio * 100).ToString("0.1"))%</div>
+                                <div class="text-muted">@line.RemainingDays / @line.TotalShelfLifeDays days</div>
+                            </td>
+                            <td>
+                                @if (line.ShelfLifeStatus == ShelfLifeCheckStatus.BelowMinimum)
+                                {
+                                    <span class="badge bg-danger">Blocked (&lt; 1/3 shelf life)</span>
+                                }
+                                else if (line.ShelfLifeStatus == ShelfLifeCheckStatus.ExceptionRequired)
+                                {
+                                    <span class="badge bg-warning text-dark">Exception Required (&lt; 2/3 shelf life)</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Normal (&ge; 2/3)</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold">@item.Quantity.ToString("N0")</td>
+                            <td class="text-end text-nowrap">@item.UnitCost.ToString("N0") VND</td>
+                            <td class="text-end pe-3 text-nowrap fw-bold">@line.LineTotal.ToString("N0") VND</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Document Status History -->
+<h5 class="sl-title">Document Status History</h5>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Date / Time (VN)</th>
+                        <th>Transition</th>
+                        <th>Changed By</th>
+                        <th class="pe-3">Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.StatusLogs)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace small">@log.ChangedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <span class="badge bg-light text-dark border">@log.FromStatus</span>
+                                &rarr;
+                                <span class="badge bg-primary">@log.ToStatus</span>
+                            </td>
+                            <td>@(log.ChangedBy?.FullName ?? "-")</td>
+                            <td class="pe-3 text-muted">@(log.Note ?? "-")</td>
+                        </tr>
+                    }
+                    @if (!Model.StatusLogs.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-muted text-center py-3">No status transitions recorded.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,325 @@
+@model ReceiptCreateViewModel
+@{
+    ViewData["Title"] = "New Supplier Goods Receipt";
+    var facility = ViewData["Facility"] as Facility;
+    var products = ViewData["Products"] as List<ProductLookupOptionViewModel> ?? new List<ProductLookupOptionViewModel>();
+    var todayStr = ViewData["Today"] as string ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).ToString("yyyy-MM-dd");
+    var minNormalRatio = (double)(ViewData["MinNormalRatio"] ?? 0.6667);
+    var exceptionRatio = (double)(ViewData["ExceptionRatio"] ?? 0.3333);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Create Supplier Goods Receipt</h2>
+        <small class="text-muted">
+            Receiving Facility:
+            <strong>@facility?.Code &mdash; @facility?.Name</strong>
+            <span class="badge bg-secondary ms-1">Ambient</span>
+            @if (facility?.HasChilledStorage == true)
+            {
+                <span class="badge bg-info text-dark">Chilled</span>
+            }
+            @if (facility?.HasFrozenStorage == true)
+            {
+                <span class="badge bg-primary">Frozen</span>
+            }
+        </small>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to Receipts</a>
+</div>
+
+<div class="alert alert-light border small mb-3">
+    <strong>Shelf-Life Intake Policy (Reference Date: @todayStr):</strong>
+    <span class="badge bg-success ms-1">&ge; @((minNormalRatio * 100).ToString("0.#"))% (2/3)</span> Normal intake &bull;
+    <span class="badge bg-warning text-dark ms-1">@((exceptionRatio * 100).ToString("0.#"))% &ndash; @((minNormalRatio * 100).ToString("0.#"))%</span> Allowed with Facility Manager exception approval &bull;
+    <span class="badge bg-danger ms-1">&lt; @((exceptionRatio * 100).ToString("0.#"))% (1/3)</span> Blocked
+</div>
+
+<form id="receiptForm" asp-action="Create" method="post">
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+    <!-- Header Card -->
+    <div class="card sl-card mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 fw-bold text-primary">1. Receipt Header</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label asp-for="SupplierId" class="form-label fw-semibold">Supplier</label>
+                    <select asp-for="SupplierId" asp-items="ViewBag.Suppliers" class="form-select" required>
+                        <option value="">-- Select Supplier --</option>
+                    </select>
+                    <span asp-validation-for="SupplierId" class="text-danger"></span>
+                </div>
+                <div class="col-md-7">
+                    <label asp-for="Note" class="form-label fw-semibold">Delivery / Inspection Note (Optional)</label>
+                    <input asp-for="Note" class="form-control" placeholder="e.g., PO-2026-104, truck temperature verified, or reason for <2/3 shelf-life exception..." />
+                    <span asp-validation-for="Note" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Line Items Card -->
+    <div class="card sl-card mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-primary">2. Receipt Line Items</h5>
+            <button type="button" id="addRowBtn" class="btn btn-sm btn-outline-primary">+ Add Line Item</button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0" id="itemsTable">
+                    <thead>
+                        <tr>
+                            <th style="min-width: 250px;">Product</th>
+                            <th style="min-width: 145px;">Batch Number</th>
+                            <th style="min-width: 135px;">Mfg Date</th>
+                            <th style="min-width: 135px;">Expiry Date</th>
+                            <th style="min-width: 150px;">Shelf-Life Check</th>
+                            <th style="min-width: 100px;">Qty</th>
+                            <th style="min-width: 135px;">Unit Cost (VND)</th>
+                            <th class="text-center" style="width: 60px;">Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody">
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var line = Model.Items[i];
+                            <tr class="receipt-item-row">
+                                <td>
+                                    <select name="Items[@i].ProductId" class="form-select form-select-sm product-select" required>
+                                        <option value="">-- Select Product --</option>
+                                        @foreach (var p in products)
+                                        {
+                                            <option value="@p.Id"
+                                                    selected="@(line.ProductId == p.Id)"
+                                                    data-cost="@p.ReferenceCost.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-shelflife="@p.StandardShelfLifeDays"
+                                                    data-storage="@p.StorageType">
+                                                @p.Code — @p.Name (@p.Unit, @p.StorageType, @(p.StandardShelfLifeDays)d)
+                                            </option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <input type="text" name="Items[@i].BatchNumber" value="@line.BatchNumber" class="form-control form-control-sm font-monospace batch-input" placeholder="LOT-..." maxlength="50" required />
+                                </td>
+                                <td>
+                                    <input type="date" name="Items[@i].ManufactureDate" value="@line.ManufactureDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm mfg-input" required />
+                                </td>
+                                <td>
+                                    <input type="date" name="Items[@i].ExpiryDate" value="@line.ExpiryDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm exp-input" required />
+                                </td>
+                                <td class="shelflife-cell small">
+                                    <span class="text-muted">Select dates</span>
+                                </td>
+                                <td>
+                                    <input type="number" name="Items[@i].Quantity" value="@line.Quantity" min="1" class="form-control form-control-sm qty-input" required />
+                                </td>
+                                <td>
+                                    <input type="number" name="Items[@i].UnitCost" value="@line.UnitCost.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" min="0" step="0.01" class="form-control form-control-sm cost-input" required />
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove row">&times;</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="fw-semibold">
+                Estimated Receipt Total: <span id="grandTotalDisplay" class="text-primary">0</span> VND
+            </div>
+            <div class="d-flex gap-2">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" name="submitAction" value="Draft" class="btn btn-outline-primary">Save as Draft</button>
+                <button type="submit" name="submitAction" value="Submit" class="btn btn-primary">Save &amp; Submit for Approval</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<template id="rowTemplate">
+    <tr class="receipt-item-row">
+        <td>
+            <select class="form-select form-select-sm product-select" data-field="ProductId" required>
+                <option value="">-- Select Product --</option>
+                @foreach (var p in products)
+                {
+                    <option value="@p.Id"
+                            data-cost="@p.ReferenceCost.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                            data-shelflife="@p.StandardShelfLifeDays"
+                            data-storage="@p.StorageType">
+                        @p.Code — @p.Name (@p.Unit, @p.StorageType, @(p.StandardShelfLifeDays)d)
+                    </option>
+                }
+            </select>
+        </td>
+        <td>
+            <input type="text" class="form-control form-control-sm font-monospace batch-input" data-field="BatchNumber" placeholder="LOT-..." maxlength="50" required />
+        </td>
+        <td>
+            <input type="date" class="form-control form-control-sm mfg-input" data-field="ManufactureDate" value="@todayStr" required />
+        </td>
+        <td>
+            <input type="date" class="form-control form-control-sm exp-input" data-field="ExpiryDate" required />
+        </td>
+        <td class="shelflife-cell small">
+            <span class="text-muted">Select dates</span>
+        </td>
+        <td>
+            <input type="number" class="form-control form-control-sm qty-input" data-field="Quantity" value="50" min="1" required />
+        </td>
+        <td>
+            <input type="number" class="form-control form-control-sm cost-input" data-field="UnitCost" value="0" min="0" step="0.01" required />
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove row">&times;</button>
+        </td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const todayMs = Date.parse('@todayStr' + 'T00:00:00Z');
+            const minNormal = @minNormalRatio.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+            const minException = @exceptionRatio.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+            const msPerDay = 86400000;
+
+            const tbody = document.getElementById('itemsBody');
+            const addRowBtn = document.getElementById('addRowBtn');
+            const template = document.getElementById('rowTemplate');
+            const grandTotalDisplay = document.getElementById('grandTotalDisplay');
+            const form = document.getElementById('receiptForm');
+
+            function parseDateUtc(str) {
+                if (!str) return NaN;
+                return Date.parse(str + 'T00:00:00Z');
+            }
+
+            function formatDateUtc(ms) {
+                const d = new Date(ms);
+                return d.toISOString().slice(0, 10);
+            }
+
+            function evaluateRow(tr) {
+                const mfgVal = parseDateUtc(tr.querySelector('.mfg-input').value);
+                const expVal = parseDateUtc(tr.querySelector('.exp-input').value);
+                const cell = tr.querySelector('.shelflife-cell');
+
+                if (isNaN(mfgVal) || isNaN(expVal)) {
+                    cell.innerHTML = '<span class="text-muted">Select dates</span>';
+                    return;
+                }
+
+                const totalDays = Math.round((expVal - mfgVal) / msPerDay);
+                const remDays = Math.round((expVal - todayMs) / msPerDay);
+
+                if (totalDays <= 0) {
+                    cell.innerHTML = '<span class="badge bg-danger">Invalid dates</span>';
+                    return;
+                }
+                if (remDays <= 0) {
+                    cell.innerHTML = '<span class="badge bg-danger">Expired</span>';
+                    return;
+                }
+
+                const ratio = remDays / totalDays;
+                const pct = (ratio * 100).toFixed(1) + '%';
+
+                if (ratio < minException) {
+                    cell.innerHTML = `<span class="badge bg-danger">Blocked (&lt;1/3)</span><div class="text-danger">${pct} (${remDays}/${totalDays}d)</div>`;
+                } else if (ratio < minNormal) {
+                    cell.innerHTML = `<span class="badge bg-warning text-dark">Exception (&lt;2/3)</span><div class="text-muted">${pct} (${remDays}/${totalDays}d)</div>`;
+                } else {
+                    cell.innerHTML = `<span class="badge bg-success">Normal (&ge;2/3)</span><div class="text-muted">${pct} (${remDays}/${totalDays}d)</div>`;
+                }
+            }
+
+            function updateGrandTotal() {
+                let total = 0;
+                tbody.querySelectorAll('.receipt-item-row').forEach(tr => {
+                    const qty = parseFloat(tr.querySelector('.qty-input').value) || 0;
+                    const cost = parseFloat(tr.querySelector('.cost-input').value) || 0;
+                    total += qty * cost;
+                });
+                grandTotalDisplay.textContent = Math.round(total).toLocaleString('en-US');
+            }
+
+            function reindexRows() {
+                const rows = tbody.querySelectorAll('.receipt-item-row');
+                rows.forEach((tr, idx) => {
+                    tr.querySelector('.product-select').name = `Items[${idx}].ProductId`;
+                    tr.querySelector('.batch-input').name = `Items[${idx}].BatchNumber`;
+                    tr.querySelector('.mfg-input').name = `Items[${idx}].ManufactureDate`;
+                    tr.querySelector('.exp-input').name = `Items[${idx}].ExpiryDate`;
+                    tr.querySelector('.qty-input').name = `Items[${idx}].Quantity`;
+                    tr.querySelector('.cost-input').name = `Items[${idx}].UnitCost`;
+                });
+            }
+
+            function wireRow(tr) {
+                const prodSelect = tr.querySelector('.product-select');
+                const mfgInput = tr.querySelector('.mfg-input');
+                const expInput = tr.querySelector('.exp-input');
+                const qtyInput = tr.querySelector('.qty-input');
+                const costInput = tr.querySelector('.cost-input');
+                const removeBtn = tr.querySelector('.remove-row-btn');
+
+                prodSelect.addEventListener('change', function () {
+                    const opt = prodSelect.options[prodSelect.selectedIndex];
+                    if (opt && opt.dataset.cost) {
+                        costInput.value = opt.dataset.cost;
+                    }
+                    if (opt && opt.dataset.shelflife) {
+                        const shelfDays = parseInt(opt.dataset.shelflife, 10);
+                        const mfgMs = parseDateUtc(mfgInput.value);
+                        if (!isNaN(shelfDays) && shelfDays > 0 && !isNaN(mfgMs)) {
+                            expInput.value = formatDateUtc(mfgMs + shelfDays * msPerDay);
+                        }
+                    }
+                    evaluateRow(tr);
+                    updateGrandTotal();
+                });
+
+                mfgInput.addEventListener('change', function () { evaluateRow(tr); });
+                expInput.addEventListener('change', function () { evaluateRow(tr); });
+                qtyInput.addEventListener('input', updateGrandTotal);
+                costInput.addEventListener('input', updateGrandTotal);
+
+                removeBtn.addEventListener('click', function () {
+                    if (tbody.querySelectorAll('.receipt-item-row').length <= 1) {
+                        alert('A receipt must have at least one line item.');
+                        return;
+                    }
+                    tr.remove();
+                    reindexRows();
+                    updateGrandTotal();
+                });
+
+                evaluateRow(tr);
+            }
+
+            tbody.querySelectorAll('.receipt-item-row').forEach(wireRow);
+            updateGrandTotal();
+
+            addRowBtn.addEventListener('click', function () {
+                const frag = template.content.cloneNode(true);
+                const tr = frag.querySelector('tr');
+                tbody.appendChild(frag);
+                reindexRows();
+                wireRow(tbody.lastElementChild);
+                updateGrandTotal();
+            });
+
+            form.addEventListener('submit', function () {
+                reindexRows();
+            });
+        })();
+    </script>
+}

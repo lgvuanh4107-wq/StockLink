@@ -1,0 +1,179 @@
+@model ReceiptsIndexViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Supplier Goods Receipts";
+
+    string StatusBadgeClass(DocumentStatus s) => s switch
+    {
+        DocumentStatus.Completed => "bg-success",
+        DocumentStatus.PendingApproval => "bg-warning text-dark",
+        DocumentStatus.Rejected => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(DocumentStatus s) => s switch
+    {
+        DocumentStatus.PendingApproval => "Pending Approval",
+        _ => s.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Supplier Goods Receipts</h2>
+        <small class="text-muted">
+            Direct supplier intake at Distribution Centers &bull; Shelf-life acceptance: Normal &ge; @((Model.MinNormalRatio * 100).ToString("0.#"))%, Exception &ge; @((Model.ExceptionRatio * 100).ToString("0.#"))%
+        </small>
+    </div>
+    @if (Model.CanCreate)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ New Receipt</a>
+    }
+</div>
+
+@if (Model.IsSupermarketRestriction)
+{
+    <div class="card sl-card border-start border-4 border-info">
+        <div class="card-body py-4">
+            <h5 class="fw-bold text-primary mb-2">Distribution Center Operation Only</h5>
+            <p class="mb-3 text-muted">
+                Your account is scoped to supermarket <strong>@CurrentUser.FacilityName</strong>. In the GreenMart supply chain,
+                direct Supplier Goods Receipts are processed exclusively at <strong>Distribution Centers</strong>.
+                Supermarkets receive stock replenishments via <strong>Internal Transfer Orders</strong>.
+            </p>
+            <div class="d-flex gap-2">
+                <a asp-controller="StockLots" asp-action="Index" class="btn btn-outline-primary">View Supermarket Inventory Lots</a>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Back to Dashboard</a>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Filter Bar -->
+    <div class="card sl-card mb-3">
+        <div class="card-body">
+            <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                @if (CurrentUser.IsChainWideRole)
+                {
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">Distribution Center</label>
+                        <select name="facilityId" asp-items="ViewBag.Facilities" class="form-select form-select-sm">
+                            <option value="">All Distribution Centers</option>
+                        </select>
+                    </div>
+                }
+                else
+                {
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">Distribution Center</label>
+                        <input type="text" class="form-control form-control-sm bg-light" value="@CurrentUser.FacilityName" readonly />
+                    </div>
+                }
+
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Supplier</label>
+                    <select name="supplierId" asp-items="ViewBag.Suppliers" class="form-select form-select-sm">
+                        <option value="">All Suppliers</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All Statuses</option>
+                        <option value="@DocumentStatus.Draft" selected="@(Model.SelectedStatus == DocumentStatus.Draft)">Draft</option>
+                        <option value="@DocumentStatus.PendingApproval" selected="@(Model.SelectedStatus == DocumentStatus.PendingApproval)">Pending Approval</option>
+                        <option value="@DocumentStatus.Completed" selected="@(Model.SelectedStatus == DocumentStatus.Completed)">Completed</option>
+                        <option value="@DocumentStatus.Rejected" selected="@(Model.SelectedStatus == DocumentStatus.Rejected)">Rejected</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Receipt Code</label>
+                    <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="RCV-..." />
+                </div>
+
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Receipts Table -->
+    <div class="card sl-card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Code</th>
+                            <th>Distribution Center</th>
+                            <th>Supplier</th>
+                            <th class="text-center">Items</th>
+                            <th class="text-end">Total Value</th>
+                            <th>Shelf-Life Check</th>
+                            <th>Status</th>
+                            <th>Created By / Date (VN)</th>
+                            <th class="text-end pe-3">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.Receipts)
+                        {
+                            <tr>
+                                <td class="ps-3 font-monospace fw-semibold">@r.Code</td>
+                                <td>
+                                    <span class="font-monospace fw-semibold">@r.FacilityCode</span>
+                                    <span class="text-muted small d-block">@r.FacilityName</span>
+                                </td>
+                                <td>
+                                    <span class="font-monospace small">@r.SupplierCode</span>
+                                    <div class="fw-semibold">@r.SupplierName</div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-light text-dark border">@r.ItemCount</span>
+                                </td>
+                                <td class="text-end text-nowrap fw-semibold">@r.TotalValue.ToString("N0") VND</td>
+                                <td>
+                                    @if (r.HasBlockedShelfLife)
+                                    {
+                                        <span class="badge bg-danger">&lt; 1/3 Blocked</span>
+                                    }
+                                    else if (r.HasShelfLifeException)
+                                    {
+                                        <span class="badge bg-warning text-dark">Exception (&lt; 2/3)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Normal (&ge; 2/3)</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @StatusBadgeClass(r.Status)">@StatusLabel(r.Status)</span>
+                                </td>
+                                <td class="small">
+                                    <div>@r.CreatedByName</div>
+                                    <div class="text-muted font-monospace">@r.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</div>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <a asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.Receipts.Any())
+                        {
+                            <tr>
+                                <td colspan="9" class="text-muted text-center py-4">
+                                    No supplier goods receipts match the current filter.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
