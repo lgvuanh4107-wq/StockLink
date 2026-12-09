@@ -1,0 +1,18 @@
+@model UserFormViewModel
+@{
+    ViewData["Title"] = "New User";
+}
+<h2 class="sl-title">New User</h2>
+<div class="card sl-card">
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <partial name="_Form" model="Model" />
+            <button type="submit" class="btn btn-primary">Create User</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

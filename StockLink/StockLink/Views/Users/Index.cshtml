@@ -1,34 +1,88 @@
-@model List<UserRowViewModel>
+@model UsersIndexViewModel
 @{
     ViewData["Title"] = "Accounts";
 }
-<h2 class="sl-title">User Accounts</h2>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">User Accounts</h2>
+    <a asp-action="Create" class="btn btn-primary">+ New User</a>
+</div>
+
+<form method="get" class="card card-body mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small">Search</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Name or email" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Role</label>
+            <select name="role" class="form-select">
+                <option value="">All roles</option>
+                @foreach (var r in AppRoles.All)
+                {
+                    <option value="@r" selected="@(Model.Role == r)">@r</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Facility</label>
+            <select name="facilityId" asp-items="Model.Facilities" class="form-select">
+                <option value="">All facilities</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small">Status</label>
+            <select name="isActive" class="form-select">
+                <option value="">All</option>
+                <option value="true" selected="@(Model.IsActive == true)">Active</option>
+                <option value="false" selected="@(Model.IsActive == false)">Inactive</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+        </div>
+    </div>
+</form>
+
 <div class="card sl-card">
     <div class="card-body p-0">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
                     <th>Full Name</th>
                     <th>Email</th>
-                    <th>Facility</th>
                     <th>Role</th>
+                    <th>Facility</th>
                     <th>Status</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var u in Model)
+                @foreach (var u in Model.Users)
                 {
                     <tr>
-                        <td>@u.FullName</td>
+                        <td>@u.FullName @if (u.IsSelf) { <span class="badge bg-light text-dark border">You</span> }</td>
                         <td>@u.Email</td>
-                        <td>@u.FacilityName</td>
                         <td><span class="badge bg-primary">@u.Roles</span></td>
+                        <td>@if (u.FacilityName == "Chain-Wide") { <span class="badge bg-dark">Chain-Wide</span> } else { @u.FacilityName }</td>
                         <td>
-                            <span class="badge @(u.IsActive ? "bg-success" : "bg-secondary")">
-                                @(u.IsActive ? "Active" : "Inactive")
-                            </span>
+                            <span class="badge @(u.IsActive ? "bg-success" : "bg-secondary")">@(u.IsActive ? "Active" : "Inactive")</span>
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+                            @if (!u.IsSelf)
+                            {
+                                <form asp-action="ToggleActive" asp-route-id="@u.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('@(u.IsActive ? "Deactivate" : "Activate") this user?');">
+                                    <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")">@(u.IsActive ? "Deactivate" : "Activate")</button>
+                                </form>
+                            }
                         </td>
                     </tr>
+                }
+                @if (!Model.Users.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">No users match the filters.</td></tr>
                 }
             </tbody>
         </table>
