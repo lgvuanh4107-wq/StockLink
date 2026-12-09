@@ -1,0 +1,202 @@
+@model StockLotDetailsViewModel
+@{
+    ViewData["Title"] = "Stock Lot Details";
+    var lot = Model.Lot;
+    var batch = lot.Batch!;
+    var product = batch.Product!;
+    var facility = lot.Facility!;
+    var totalValue = lot.QuantityOnHand * batch.UnitCost;
+
+    string StorageBadgeClass(StorageType s) => s switch
+    {
+        StorageType.Chilled => "bg-info text-dark",
+        StorageType.Frozen => "bg-primary",
+        _ => "bg-secondary"
+    };
+
+    string ExpiryBadgeClass(LotExpiryStatus s) => s switch
+    {
+        LotExpiryStatus.Expired => "bg-danger",
+        LotExpiryStatus.NearExpiry => "bg-warning text-dark",
+        _ => "bg-success"
+    };
+
+    string ExpiryLabel(LotExpiryStatus s) => s switch
+    {
+        LotExpiryStatus.Expired => "Expired",
+        LotExpiryStatus.NearExpiry => "Near Expiry",
+        _ => "Valid"
+    };
+
+    string RemainingText(int days) =>
+        days < 0 ? $"Expired {Math.Abs(days)} day(s) ago" :
+        days == 0 ? "Expires today" :
+        $"{days} day(s)";
+
+    string MovementBadgeClass(MovementType m) => m switch
+    {
+        MovementType.Receipt or MovementType.TransferIn => "bg-success",
+        MovementType.Sale => "bg-primary",
+        MovementType.TransferOut => "bg-info text-dark",
+        MovementType.Disposal or MovementType.TransitLoss => "bg-danger",
+        MovementType.ReturnToSupplier => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Lot @batch.BatchNumber &mdash; @product.Name</h2>
+        <small class="text-muted">
+            Facility: <strong>@facility.Code &mdash; @facility.Name</strong>
+        </small>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to Inventory Lots</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card sl-card h-100">
+            <div class="card-body">
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Facility</div>
+                    <div class="col-sm-8">
+                        <span class="font-monospace fw-bold">@facility.Code</span> &mdash; @facility.Name
+                        <span class="badge bg-light text-dark border ms-1">@facility.Province</span>
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Product</div>
+                    <div class="col-sm-8">
+                        <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id" class="fw-semibold">
+                            @product.Code &mdash; @product.Name
+                        </a>
+                        <span class="badge @StorageBadgeClass(product.StorageType) ms-1">@product.StorageType</span>
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Category / Unit</div>
+                    <div class="col-sm-8">@product.Category?.Name &bull; @product.Unit</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Supplier</div>
+                    <div class="col-sm-8">
+                        @if (batch.Supplier != null)
+                        {
+                            <span class="font-monospace">@batch.Supplier.Code</span>
+                            <span>&mdash; @batch.Supplier.Name</span>
+                        }
+                        else
+                        {
+                            <span>-</span>
+                        }
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Batch Number</div>
+                    <div class="col-sm-8 font-monospace fw-bold">@batch.BatchNumber</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Manufacture / Expiry Date</div>
+                    <div class="col-sm-8">
+                        @batch.ManufactureDate.ToString("yyyy-MM-dd") &rarr; <strong>@batch.ExpiryDate.ToString("yyyy-MM-dd")</strong>
+                        <span class="text-muted small ms-1">(Warning window: @product.ExpiryWarningDays days)</span>
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Remaining Shelf Life</div>
+                    <div class="col-sm-8">
+                        <span class="badge @ExpiryBadgeClass(Model.ExpiryStatus) me-2">@ExpiryLabel(Model.ExpiryStatus)</span>
+                        <span class="@(Model.RemainingDays < 0 ? "text-danger fw-semibold" : "")">@RemainingText(Model.RemainingDays)</span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-4 text-muted">Unit Cost / Lot Value</div>
+                    <div class="col-sm-8">
+                        @batch.UnitCost.ToString("N0") VND / @product.Unit &bull;
+                        <strong>@totalValue.ToString("N0") VND</strong> total
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat mb-3">
+            <div class="card-body">
+                <div class="text-muted small">Quantity On Hand</div>
+                <div class="num">@lot.QuantityOnHand.ToString("N0") <span class="fs-6 fw-normal text-muted">@product.Unit</span></div>
+            </div>
+        </div>
+        <div class="card sl-card mb-3" style="border-left: 5px solid #6c757d;">
+            <div class="card-body">
+                <div class="text-muted small">Quantity Reserved (In-Flight Transfers)</div>
+                <div class="fs-2 fw-bold text-secondary">@lot.QuantityReserved.ToString("N0") <span class="fs-6 fw-normal text-muted">@product.Unit</span></div>
+            </div>
+        </div>
+        <div class="card sl-card" style="border-left: 5px solid #198754;">
+            <div class="card-body">
+                <div class="text-muted small">Quantity Available</div>
+                <div class="fs-2 fw-bold text-success">@lot.QuantityAvailable.ToString("N0") <span class="fs-6 fw-normal text-muted">@product.Unit</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lot Movement History (Stock Card) -->
+<h5 class="sl-title">Lot Movement History (Stock Card)</h5>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Date / Time (VN)</th>
+                        <th>Movement Type</th>
+                        <th>Document Code</th>
+                        <th class="text-end">Qty Change</th>
+                        <th class="text-center">Before &rarr; After</th>
+                        <th class="pe-3">Note / Recorded By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Movements)
+                    {
+                        var vnTime = m.CreatedAt.AddHours(7);
+                        <tr>
+                            <td class="ps-3 text-nowrap small font-monospace">@vnTime.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <span class="badge @MovementBadgeClass(m.MovementType)">@m.MovementType</span>
+                            </td>
+                            <td class="font-monospace small">
+                                <strong>@m.DocumentCode</strong>
+                                <span class="text-muted d-block">@m.DocumentType</span>
+                            </td>
+                            <td class="text-end fw-bold @(m.QuantityChange > 0 ? "text-success" : m.QuantityChange < 0 ? "text-danger" : "text-muted")">
+                                @(m.QuantityChange > 0 ? $"+{m.QuantityChange:N0}" : m.QuantityChange.ToString("N0"))
+                            </td>
+                            <td class="text-center font-monospace small">
+                                @m.QuantityBefore.ToString("N0") &rarr; <strong>@m.QuantityAfter.ToString("N0")</strong>
+                            </td>
+                            <td class="pe-3 small">
+                                <div>@(m.Note ?? "-")</div>
+                                @if (m.CreatedBy != null)
+                                {
+                                    <div class="text-muted">by @m.CreatedBy.FullName</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Movements.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-muted text-center py-4">
+                                No stock movements have been recorded for this lot yet.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

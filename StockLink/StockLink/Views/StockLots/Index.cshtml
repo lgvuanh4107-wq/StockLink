@@ -1,0 +1,231 @@
+@model StockLotsIndexViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Inventory Lots";
+    var showFacilityColumn = CurrentUser.IsChainWideRole && !Model.SelectedFacilityId.HasValue;
+
+    string StorageBadgeClass(StorageType s) => s switch
+    {
+        StorageType.Chilled => "bg-info text-dark",
+        StorageType.Frozen => "bg-primary",
+        _ => "bg-secondary"
+    };
+
+    string ExpiryBadgeClass(LotExpiryStatus s) => s switch
+    {
+        LotExpiryStatus.Expired => "bg-danger",
+        LotExpiryStatus.NearExpiry => "bg-warning text-dark",
+        _ => "bg-success"
+    };
+
+    string ExpiryLabel(LotExpiryStatus s) => s switch
+    {
+        LotExpiryStatus.Expired => "Expired",
+        LotExpiryStatus.NearExpiry => "Near Expiry",
+        _ => "Valid"
+    };
+
+    string RemainingText(int days) =>
+        days < 0 ? $"Expired {Math.Abs(days)} day(s) ago" :
+        days == 0 ? "Expires today" :
+        $"{days} day(s)";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Batch &amp; Lot Inventory (FEFO)</h2>
+        <small class="text-muted">
+            Scope:
+            <strong>@(CurrentUser.IsChainWideRole ? "Chain-Wide" : CurrentUser.FacilityName)</strong>
+            &bull; Reference Date (VN): <strong>@Model.Today.ToString("yyyy-MM-dd")</strong>
+        </small>
+    </div>
+</div>
+
+<!-- Top Summary KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card sl-card sl-stat h-100">
+            <div class="card-body">
+                <div class="text-muted small">Total Available Units (Non-Expired)</div>
+                <div class="num">@Model.TotalAvailableUnits.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card sl-card sl-stat h-100">
+            <div class="card-body">
+                <div class="text-muted small">Total On-Hand Value</div>
+                <div class="num fs-3">@Model.TotalOnHandValue.ToString("N0") <span class="fs-6 fw-normal text-muted">VND</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card sl-card h-100" style="border-left: 5px solid #ffc107;">
+            <div class="card-body">
+                <div class="text-muted small">Near-Expiry Lots (On Hand &gt; 0)</div>
+                <div class="fs-2 fw-bold text-warning">@Model.NearExpiryLotsCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card sl-card h-100" style="border-left: 5px solid #dc3545;">
+            <div class="card-body">
+                <div class="text-muted small">Expired Lots (On Hand &gt; 0)</div>
+                <div class="fs-2 fw-bold text-danger">@Model.ExpiredLotsCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Form -->
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            @if (CurrentUser.IsChainWideRole)
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Facility</label>
+                    <select name="facilityId" asp-items="ViewBag.Facilities" class="form-select form-select-sm">
+                        <option value="">All Facilities</option>
+                    </select>
+                </div>
+            }
+            else
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Assigned Facility</label>
+                    <input type="text" class="form-control form-control-sm bg-light" value="@CurrentUser.FacilityName" readonly />
+                </div>
+            }
+
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Category</label>
+                <select name="categoryId" asp-items="ViewBag.Categories" class="form-select form-select-sm">
+                    <option value="">All Categories</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Storage Type</label>
+                <select name="storageType" class="form-select form-select-sm">
+                    <option value="">All Storage</option>
+                    <option value="@StorageType.Ambient" selected="@(Model.SelectedStorageType == StorageType.Ambient)">Ambient</option>
+                    <option value="@StorageType.Chilled" selected="@(Model.SelectedStorageType == StorageType.Chilled)">Chilled</option>
+                    <option value="@StorageType.Frozen" selected="@(Model.SelectedStorageType == StorageType.Frozen)">Frozen</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Expiry Status</label>
+                <select name="expiryStatus" class="form-select form-select-sm">
+                    <option value="All" selected="@(Model.SelectedExpiryStatus == "All")">All Statuses</option>
+                    <option value="Expired" selected="@(Model.SelectedExpiryStatus == "Expired")">Expired</option>
+                    <option value="NearExpiry" selected="@(Model.SelectedExpiryStatus == "NearExpiry")">Near Expiry</option>
+                    <option value="Valid" selected="@(Model.SelectedExpiryStatus == "Valid")">Valid</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Search</label>
+                <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Code, Barcode, Name, or Batch..." />
+            </div>
+
+            <div class="col-12 d-flex flex-wrap justify-content-between align-items-center mt-2 pt-1">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="includeZeroStock" name="includeZeroStock" value="true" checked="@Model.IncludeZeroStock" />
+                    <label class="form-check-label small" for="includeZeroStock">Include zero-stock lots (On Hand = 0)</label>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary px-3">Apply Filters</button>
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Stock Lots Table -->
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        @if (showFacilityColumn)
+                        {
+                            <th class="ps-3">Facility</th>
+                        }
+                        <th class="@(showFacilityColumn ? "" : "ps-3")">Product</th>
+                        <th>Batch Number</th>
+                        <th>Mfg / Expiry</th>
+                        <th>Remaining / Status</th>
+                        <th class="text-end">On Hand</th>
+                        <th class="text-end">Reserved</th>
+                        <th class="text-end">Available</th>
+                        <th class="text-end">Unit Cost / Value</th>
+                        <th class="text-end pe-3">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var lot in Model.Lots)
+                    {
+                        var rowClass = lot.ExpiryStatus == LotExpiryStatus.Expired && lot.QuantityOnHand > 0
+                            ? "table-danger"
+                            : "";
+
+                        <tr class="@rowClass">
+                            @if (showFacilityColumn)
+                            {
+                                <td class="ps-3">
+                                    <span class="font-monospace fw-semibold">@lot.FacilityCode</span>
+                                    <span class="text-muted small d-block">@lot.FacilityName</span>
+                                </td>
+                            }
+                            <td class="@(showFacilityColumn ? "" : "ps-3")">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="font-monospace small fw-semibold text-primary">@lot.ProductCode</span>
+                                    <span class="badge @StorageBadgeClass(lot.StorageType)">@lot.StorageType</span>
+                                </div>
+                                <div><strong>@lot.ProductName</strong> <span class="text-muted small">(@lot.Unit)</span></div>
+                            </td>
+                            <td class="font-monospace">@lot.BatchNumber</td>
+                            <td class="small text-nowrap">
+                                <div><span class="text-muted">Mfg:</span> @lot.ManufactureDate.ToString("yyyy-MM-dd")</div>
+                                <div><span class="text-muted">Exp:</span> <strong>@lot.ExpiryDate.ToString("yyyy-MM-dd")</strong></div>
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge @ExpiryBadgeClass(lot.ExpiryStatus)">@ExpiryLabel(lot.ExpiryStatus)</span>
+                                <div class="small @(lot.RemainingDays < 0 ? "text-danger fw-semibold" : "text-muted")">
+                                    @RemainingText(lot.RemainingDays)
+                                </div>
+                            </td>
+                            <td class="text-end">@lot.QuantityOnHand.ToString("N0")</td>
+                            <td class="text-end text-muted">@lot.QuantityReserved.ToString("N0")</td>
+                            <td class="text-end">
+                                <strong class="@(lot.QuantityAvailable <= 10 ? "text-danger" : "text-dark")">
+                                    @lot.QuantityAvailable.ToString("N0")
+                                </strong>
+                            </td>
+                            <td class="text-end text-nowrap small">
+                                <div>@lot.UnitCost.ToString("N0") VND</div>
+                                <div class="fw-semibold">@lot.TotalValue.ToString("N0") VND</div>
+                            </td>
+                            <td class="text-end pe-3">
+                                <a asp-action="Details" asp-route-id="@lot.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Lots.Any())
+                    {
+                        <tr>
+                            <td colspan="@(showFacilityColumn ? 10 : 9)" class="text-muted text-center py-4">
+                                No stock lots match the current filter criteria.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
