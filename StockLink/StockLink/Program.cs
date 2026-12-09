@@ -26,6 +26,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 // 3. Role & Facility-Based Security Services and Authorization Policies
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<IInventoryAnalyticsService, InventoryAnalyticsService>();
 
 builder.Services.AddAuthorization(options =>
 {

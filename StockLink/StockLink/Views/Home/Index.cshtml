@@ -1,42 +1,618 @@
 @model DashboardViewModel
+@inject ICurrentUserService CurrentUser
 @{
     ViewData["Title"] = "Dashboard";
+
+    string HealthBadgeClass(StockHealthStatus s) => s switch
+    {
+        StockHealthStatus.OutOfStock => "bg-dark",
+        StockHealthStatus.CriticalLow => "bg-danger",
+        StockHealthStatus.LowStock => "bg-warning text-dark",
+        StockHealthStatus.Surplus => "bg-info text-dark",
+        _ => "bg-success"
+    };
+
+    string HealthLabel(StockHealthStatus s) => s switch
+    {
+        StockHealthStatus.OutOfStock => "Out of Stock",
+        StockHealthStatus.CriticalLow => "Critical Low",
+        StockHealthStatus.LowStock => "Low Stock",
+        StockHealthStatus.Surplus => "Surplus",
+        _ => "Optimal"
+    };
 }
 
-<h2 class="sl-title">System Overview</h2>
+@if (Model.Mode == DashboardViewMode.SystemAdmin)
+{
+    <!-- ==================== C. SYSTEM ADMIN DASHBOARD ==================== -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="sl-title mb-0">System Administration Dashboard</h2>
+            <small class="text-muted">User accounts, master data governance, and system audit trail</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Users" asp-action="Index" class="btn btn-primary btn-sm">Manage Users</a>
+            <a asp-controller="Settings" asp-action="Index" class="btn btn-outline-primary btn-sm">System Settings &amp; Transit Times</a>
+            <a asp-controller="Facilities" asp-action="Index" class="btn btn-outline-secondary btn-sm">Facilities</a>
+            <a asp-controller="Products" asp-action="Index" class="btn btn-outline-secondary btn-sm">Products</a>
+        </div>
+    </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card sl-card sl-stat">
-            <div class="card-body">
-                <div class="text-muted">Active Facilities</div>
-                <div class="num">@Model.FacilityCount</div>
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Total User Accounts</div>
+                    <div class="num">@Model.TotalUsersCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card sl-card h-100" style="border-left: 5px solid #198754;">
+                <div class="card-body">
+                    <div class="text-muted small">Active Users</div>
+                    <div class="fs-2 fw-bold text-success">@Model.ActiveUsersCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Active Facilities</div>
+                    <div class="num">@Model.ActiveFacilitiesCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Active Products</div>
+                    <div class="num">@Model.ActiveProductsCount</div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card sl-card sl-stat">
-            <div class="card-body">
-                <div class="text-muted">Active Products</div>
-                <div class="num">@Model.ProductCount</div>
-                <a asp-controller="Products" asp-action="Index">View products &rarr;</a>
+
+    <h5 class="sl-title">Recent System Audit Logs (Latest 15)</h5>
+    <div class="card sl-card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Timestamp (VN)</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Entity</th>
+                            <th class="pe-3">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var log in Model.RecentAuditLogs)
+                        {
+                            <tr>
+                                <td class="ps-3 font-monospace small text-nowrap">@log.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td class="small">
+                                    <div class="fw-semibold">@(log.User?.FullName ?? "System")</div>
+                                    <div class="text-muted font-monospace">@(log.User?.Email ?? "-")</div>
+                                </td>
+                                <td><span class="badge bg-primary">@log.Action</span></td>
+                                <td class="font-monospace small">
+                                    @log.EntityName
+                                    @if (!string.IsNullOrEmpty(log.EntityId))
+                                    {
+                                        <span class="text-muted">#@log.EntityId</span>
+                                    }
+                                </td>
+                                <td class="pe-3 small">@(log.Details ?? "-")</td>
+                            </tr>
+                        }
+                        @if (!Model.RecentAuditLogs.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-muted text-center py-4">No audit log entries recorded yet.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card sl-card sl-stat">
-            <div class="card-body">
-                <div class="text-muted">Active Suppliers</div>
-                <div class="num">@Model.SupplierCount</div>
+}
+else if (Model.Mode == DashboardViewMode.FacilityScoped)
+{
+    <!-- ==================== B. FACILITY-SCOPED DASHBOARD ==================== -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="sl-title mb-0">@CurrentUser.FacilityName &mdash; Operations Dashboard</h2>
+            <small class="text-muted">
+                Facility Type: <strong>@CurrentUser.FacilityType</strong> &bull; Reference Date (VN): <strong>@Model.Today.ToString("yyyy-MM-dd")</strong>
+            </small>
+        </div>
+    </div>
+
+    <!-- Quick Action Bar -->
+    <div class="card sl-card mb-4">
+        <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-bold text-muted me-1">Quick Actions:</span>
+            <a asp-controller="StockLots" asp-action="Index" class="btn btn-sm btn-outline-primary">View Inventory Lots</a>
+            @if (CurrentUser.FacilityType == FacilityType.DistributionCenter && CurrentUser.IsWarehouseStaff)
+            {
+                <a asp-controller="Receipts" asp-action="Create" class="btn btn-sm btn-primary">+ New Goods Receipt</a>
+                <a asp-controller="Issues" asp-action="Create" asp-route-issueType="@IssueType.ReturnToSupplier" class="btn btn-sm btn-outline-warning text-dark">+ Return to Supplier</a>
+            }
+            @if (CurrentUser.FacilityType == FacilityType.DistributionCenter && CurrentUser.IsFacilityManager)
+            {
+                <a asp-controller="Receipts" asp-action="Index" class="btn btn-sm btn-outline-primary">Review Goods Receipts</a>
+            }
+            @if (CurrentUser.FacilityType == FacilityType.Supermarket)
+            {
+                <a asp-controller="Issues" asp-action="RecordSale" class="btn btn-sm btn-primary">+ Record Daily Sale</a>
+            }
+            <a asp-controller="Issues" asp-action="Create" asp-route-issueType="@IssueType.Disposal" class="btn btn-sm btn-outline-danger">+ New Disposal</a>
+            <a asp-controller="Issues" asp-action="Index" class="btn btn-sm btn-outline-secondary">All Facility Issues</a>
+        </div>
+    </div>
+
+    <!-- Facility KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Facility Stock Value (Valid Lots)</div>
+                    <div class="num fs-3">@Model.TotalStockValue.ToString("N0") <span class="fs-6 fw-normal text-muted">VND</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card sl-card h-100" style="border-left: 5px solid #dc3545;">
+                <div class="card-body">
+                    <div class="text-muted small">Critical / Out-of-Stock SKUs</div>
+                    <div class="fs-2 fw-bold text-danger">@Model.CriticalOrOutAlertsCount</div>
+                    <div class="small text-muted">+ @Model.LowStockAlertsCount Low Stock SKU(s)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card sl-card h-100" style="border-left: 5px solid #ffc107;">
+                <div class="card-body">
+                    <div class="text-muted small">Near-Expiry / Expired Lots</div>
+                    <div class="fs-2 fw-bold text-warning">@(Model.NearExpiryLotsCount + Model.ExpiredLotsCount)</div>
+                    <div class="small text-muted">@Model.ExpiredLotsCount Expired &bull; @Model.NearExpiryLotsCount Near-Expiry</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Pending Approvals / Inbound</div>
+                    <div class="num">@Model.PendingApprovalsCount <span class="fs-6 fw-normal text-muted">pending</span></div>
+                    <div class="small text-muted">@Model.IncomingTransfersCount incoming transfer(s)</div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card sl-card sl-stat">
-            <div class="card-body">
-                <div class="text-muted">Total Quantity On Hand</div>
-                <div class="num">@Model.TotalQuantityOnHand.ToString("N0")</div>
+
+    <!-- Facility Stock Alerts Table -->
+    <h5 class="sl-title">Facility Stock Alerts</h5>
+    <div class="card sl-card mb-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Product</th>
+                            <th class="text-end">Available</th>
+                            <th class="text-center">Min / Target</th>
+                            <th class="text-end">Effective Demand</th>
+                            <th class="text-end">Days of Supply</th>
+                            <th class="pe-3">Health Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.StockAlerts)
+                        {
+                            <tr>
+                                <td class="ps-3">
+                                    <span class="font-monospace small fw-semibold text-primary">@a.ProductCode</span>
+                                    <div><strong>@a.ProductName</strong> <span class="text-muted small">(@a.Unit)</span></div>
+                                </td>
+                                <td class="text-end fw-bold @(a.AvailableStock <= 0 ? "text-danger" : "")">@a.AvailableStock.ToString("N0")</td>
+                                <td class="text-center font-monospace small">@a.MinStock.ToString("N0") / @a.TargetStock.ToString("N0")</td>
+                                <td class="text-end small">
+                                    <div class="fw-semibold">@a.EffectiveDailyDemand.ToString("0.#") / day</div>
+                                    @if (a.IsDemandSurge)
+                                    {
+                                        <span class="badge bg-danger">Surge: 3d @a.AvgDailySales3d.ToString("0.#") vs 7d @a.AvgDailySales7d.ToString("0.#")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">7d: @a.AvgDailySales7d.ToString("0.#") | 3d: @a.AvgDailySales3d.ToString("0.#")</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold @(a.DaysOfSupply.HasValue && a.DaysOfSupply.Value < 1.0m ? "text-danger" : "")">
+                                    @(a.DaysOfSupply.HasValue ? $"{a.DaysOfSupply.Value:0.1} d" : "-")
+                                </td>
+                                <td class="pe-3">
+                                    <span class="badge @HealthBadgeClass(a.Status)">@HealthLabel(a.Status)</span>
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.StockAlerts.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="text-muted text-center py-4">All products at this facility are at healthy stock levels.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
-</div>
+
+    <!-- Expiring & Expired Lots Table (Top 10 FEFO) -->
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="sl-title mb-0">Expiring &amp; Expired Lots (Top 10 FEFO)</h5>
+        <a asp-controller="StockLots" asp-action="Index" class="small">View all lots &rarr;</a>
+    </div>
+    <div class="card sl-card mb-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Product</th>
+                            <th>Batch Number</th>
+                            <th>Expiry Date</th>
+                            <th>Status</th>
+                            <th class="text-end">On Hand</th>
+                            <th class="text-end">Value</th>
+                            <th class="text-end pe-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var lot in Model.ExpiringLots)
+                        {
+                            <tr class="@(lot.IsExpired ? "table-danger" : "")">
+                                <td class="ps-3">
+                                    <span class="font-monospace small fw-semibold text-primary">@lot.ProductCode</span>
+                                    <div><strong>@lot.ProductName</strong> <span class="text-muted small">(@lot.Unit)</span></div>
+                                </td>
+                                <td class="font-monospace">@lot.BatchNumber</td>
+                                <td class="font-monospace">@lot.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                                <td>
+                                    @if (lot.IsExpired)
+                                    {
+                                        <span class="badge bg-danger">Expired (@Math.Abs(lot.RemainingDays)d ago)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Near Expiry (@(lot.RemainingDays)d left)</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold">@lot.QuantityOnHand.ToString("N0")</td>
+                                <td class="text-end text-nowrap">@lot.StockValue.ToString("N0") VND</td>
+                                <td class="text-end pe-3 text-nowrap">
+                                    <a asp-controller="StockLots" asp-action="Details" asp-route-id="@lot.StockLotId" class="btn btn-sm btn-outline-primary">Details</a>
+                                    @if (lot.IsExpired)
+                                    {
+                                        <a asp-controller="Issues" asp-action="Create" asp-route-issueType="@IssueType.Disposal" class="btn btn-sm btn-danger">Dispose</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.ExpiringLots.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-muted text-center py-4">No expired or near-expiry lots at this facility.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.PendingDocuments.Any())
+    {
+        <h5 class="sl-title">Facility Documents Pending Approval</h5>
+        <div class="card sl-card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Type</th>
+                                <th>Code</th>
+                                <th>Summary</th>
+                                <th>Created By / Date (VN)</th>
+                                <th class="text-end pe-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var doc in Model.PendingDocuments)
+                            {
+                                <tr>
+                                    <td class="ps-3"><span class="badge bg-warning text-dark">@doc.DocumentType</span></td>
+                                    <td class="font-monospace fw-semibold">@doc.Code</td>
+                                    <td class="small">@doc.Summary</td>
+                                    <td class="small">@doc.CreatedByName <span class="text-muted font-monospace">(@doc.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span></td>
+                                    <td class="text-end pe-3">
+                                        <a asp-controller="@doc.ControllerName" asp-action="Details" asp-route-id="@doc.DocumentId" class="btn btn-sm btn-outline-primary">Review</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+}
+else
+{
+    <!-- ==================== A. CHAIN-WIDE DASHBOARD (SCM & ACCOUNTANT) ==================== -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="sl-title mb-0">GreenMart Supply Chain Control Tower</h2>
+            <small class="text-muted">
+                Chain-wide dynamic demand &amp; stock health analytics &bull; Reference Date (VN): <strong>@Model.Today.ToString("yyyy-MM-dd")</strong>
+            </small>
+        </div>
+        @if (CurrentUser.IsSupplyChainManager)
+        {
+            <a asp-controller="Coordination" asp-action="Index" class="btn btn-primary btn-sm">Open Stock Coordination Hub</a>
+        }
+    </div>
+
+    <!-- 5 Chain-Wide KPI Cards -->
+    <div class="row row-cols-1 row-cols-md-5 g-3 mb-4">
+        <div class="col">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Chain Inventory Value</div>
+                    <div class="fs-4 fw-bold text-primary">@Model.TotalStockValue.ToString("N0")</div>
+                    <div class="small text-muted">VND (non-expired)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Active Facilities</div>
+                    <div class="fs-2 fw-bold text-primary">@Model.ActiveFacilitiesCount</div>
+                    <div class="small text-muted">2 DCs &bull; @(Math.Max(0, Model.ActiveFacilitiesCount - 2)) Supermarkets</div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card sl-card h-100" style="border-left: 5px solid #dc3545;">
+                <div class="card-body">
+                    <div class="text-muted small">Critical / Out-of-Stock</div>
+                    <div class="fs-2 fw-bold text-danger">@Model.CriticalOrOutAlertsCount</div>
+                    <div class="small text-muted">+ @Model.LowStockAlertsCount Low Stock alerts</div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card sl-card h-100" style="border-left: 5px solid #ffc107;">
+                <div class="card-body">
+                    <div class="text-muted small">Near-Expiry / Expired Lots</div>
+                    <div class="fs-2 fw-bold text-warning">@(Model.NearExpiryLotsCount + Model.ExpiredLotsCount)</div>
+                    <div class="small text-muted">@Model.ExpiredLotsCount Expired &bull; @Model.NearExpiryLotsCount Near-Expiry</div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card sl-card sl-stat h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Pending Approvals</div>
+                    <div class="fs-2 fw-bold text-primary">@Model.PendingApprovalsCount</div>
+                    <div class="small text-muted">Across all operations</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Priority Stock Alerts Table -->
+    <h5 class="sl-title">Priority Stock Alerts (Dynamic Demand &amp; Surge Detection)</h5>
+    <div class="card sl-card mb-4">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Facility</th>
+                            <th>Product</th>
+                            <th class="text-end">Available</th>
+                            <th class="text-center">Min / Target</th>
+                            <th class="text-end">Effective Daily Demand</th>
+                            <th class="text-end">Days of Supply</th>
+                            <th>Status</th>
+                            @if (CurrentUser.IsSupplyChainManager)
+                            {
+                                <th class="text-end pe-3">Action</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.StockAlerts)
+                        {
+                            <tr class="@(a.IsDemandSurge && (a.Status == StockHealthStatus.CriticalLow || a.Status == StockHealthStatus.OutOfStock) ? "table-danger" : "")">
+                                <td class="ps-3">
+                                    <span class="font-monospace fw-semibold">@a.FacilityCode</span>
+                                    <span class="text-muted small d-block">@a.FacilityName</span>
+                                </td>
+                                <td>
+                                    <span class="font-monospace small fw-semibold text-primary">@a.ProductCode</span>
+                                    <div><strong>@a.ProductName</strong> <span class="text-muted small">(@a.Unit)</span></div>
+                                </td>
+                                <td class="text-end fw-bold @(a.AvailableStock <= 10 ? "text-danger" : "")">
+                                    @a.AvailableStock.ToString("N0")
+                                </td>
+                                <td class="text-center font-monospace small">
+                                    @a.MinStock.ToString("N0") / @a.TargetStock.ToString("N0")
+                                </td>
+                                <td class="text-end small">
+                                    <div class="fw-bold">@a.EffectiveDailyDemand.ToString("0.#") / day</div>
+                                    @if (a.IsDemandSurge)
+                                    {
+                                        <span class="badge bg-danger">3d Surge: @a.AvgDailySales3d.ToString("0.#") vs 7d: @a.AvgDailySales7d.ToString("0.#")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">7d: @a.AvgDailySales7d.ToString("0.#") | 3d: @a.AvgDailySales3d.ToString("0.#")</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-bold @(a.DaysOfSupply.HasValue && a.DaysOfSupply.Value < 1.0m ? "text-danger" : "")">
+                                    @(a.DaysOfSupply.HasValue ? $"{a.DaysOfSupply.Value:0.1} d" : "-")
+                                </td>
+                                <td>
+                                    <span class="badge @HealthBadgeClass(a.Status)">@HealthLabel(a.Status)</span>
+                                </td>
+                                @if (CurrentUser.IsSupplyChainManager)
+                                {
+                                    <td class="text-end pe-3">
+                                        <a asp-controller="Coordination"
+                                           asp-action="Index"
+                                           asp-route-targetFacilityId="@a.FacilityId"
+                                           asp-route-productId="@a.ProductId"
+                                           class="btn btn-sm btn-primary">
+                                            Coordinate
+                                        </a>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        @if (!Model.StockAlerts.Any())
+                        {
+                            <tr>
+                                <td colspan="@(CurrentUser.IsSupplyChainManager ? 8 : 7)" class="text-muted text-center py-4">
+                                    No stock shortage alerts across the supply chain.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Facility Health Overview Table -->
+        <div class="col-lg-7">
+            <h5 class="sl-title">Facility Health Overview</h5>
+            <div class="card sl-card">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Facility</th>
+                                    <th>Type</th>
+                                    <th class="text-end">Stock Value</th>
+                                    <th class="text-center">Shortages</th>
+                                    <th class="text-center pe-3">Expiry Alerts</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var f in Model.FacilitySummaries)
+                                {
+                                    <tr>
+                                        <td class="ps-3">
+                                            <a asp-controller="StockLots" asp-action="Index" asp-route-facilityId="@f.FacilityId" class="font-monospace fw-bold text-decoration-none">
+                                                @f.Code
+                                            </a>
+                                            <div class="small text-muted">@f.Name</div>
+                                        </td>
+                                        <td>
+                                            <span class="badge @(f.Type == FacilityType.DistributionCenter ? "bg-primary" : "bg-info text-dark")">
+                                                @(f.Type == FacilityType.DistributionCenter ? "DC" : "Store")
+                                            </span>
+                                        </td>
+                                        <td class="text-end text-nowrap fw-semibold small">@f.TotalStockValue.ToString("N0") VND</td>
+                                        <td class="text-center text-nowrap">
+                                            @if (f.CriticalAndOutCount > 0)
+                                            {
+                                                <span class="badge bg-danger">@f.CriticalAndOutCount Crit/Out</span>
+                                            }
+                                            @if (f.LowStockCount > 0)
+                                            {
+                                                <span class="badge bg-warning text-dark">@f.LowStockCount Low</span>
+                                            }
+                                            @if (f.CriticalAndOutCount == 0 && f.LowStockCount == 0)
+                                            {
+                                                <span class="badge bg-success">Healthy</span>
+                                            }
+                                        </td>
+                                        <td class="text-center pe-3 text-nowrap">
+                                            @if (f.ExpiredLotsCount > 0)
+                                            {
+                                                <span class="badge bg-danger">@f.ExpiredLotsCount Exp</span>
+                                            }
+                                            @if (f.NearExpiryLotsCount > 0)
+                                            {
+                                                <span class="badge bg-warning text-dark">@f.NearExpiryLotsCount Near</span>
+                                            }
+                                            @if (f.ExpiredLotsCount == 0 && f.NearExpiryLotsCount == 0)
+                                            {
+                                                <span class="text-muted small">0</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pending Approvals Summary -->
+        <div class="col-lg-5">
+            <h5 class="sl-title">Pending Approvals Summary</h5>
+            <div class="card sl-card">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Document</th>
+                                    <th>Facility</th>
+                                    <th class="text-end pe-3">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var doc in Model.PendingDocuments)
+                                {
+                                    <tr>
+                                        <td class="ps-3">
+                                            <div>
+                                                <span class="badge bg-warning text-dark me-1">@doc.DocumentType</span>
+                                                <span class="font-monospace fw-semibold small">@doc.Code</span>
+                                            </div>
+                                            <div class="small text-muted text-truncate" style="max-width: 240px;">@doc.Summary</div>
+                                            <div class="small text-muted">by @doc.CreatedByName &bull; @doc.CreatedAt.AddHours(7).ToString("MM-dd HH:mm")</div>
+                                        </td>
+                                        <td class="font-monospace small">@doc.FacilityCode</td>
+                                        <td class="text-end pe-3">
+                                            <a asp-controller="@doc.ControllerName" asp-action="Details" asp-route-id="@doc.DocumentId" class="btn btn-sm btn-outline-primary">Details</a>
+                                        </td>
+                                    </tr>
+                                }
+                                @if (!Model.PendingDocuments.Any())
+                                {
+                                    <tr>
+                                        <td colspan="3" class="text-muted text-center py-4">
+                                            No documents are currently awaiting approval.
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
