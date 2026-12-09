@@ -27,6 +27,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IInventoryAnalyticsService, InventoryAnalyticsService>();
+builder.Services.Configure<GeminiApiOptions>(builder.Configuration.GetSection(GeminiApiOptions.SectionName));
+builder.Services.AddHttpClient("Gemini", client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddScoped<IAiQueryService, AiQueryService>();
 
 builder.Services.AddAuthorization(options =>

@@ -40,6 +40,13 @@
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <span class="fw-bold">Answer</span>
                     <span class="d-flex gap-2">
+                        @if (!string.IsNullOrEmpty(res.EngineSource))
+                        {
+                            var isGemini = res.EngineSource.StartsWith("Google Gemini");
+                            <span class="badge rounded-pill @(isGemini ? "bg-primary-subtle text-primary-emphasis" : "bg-secondary-subtle text-secondary-emphasis") border" title="Answer engine">
+                                <i class="bi @(isGemini ? "bi-stars" : "bi-cpu")"></i> @res.EngineSource
+                            </span>
+                        }
                         <span class="badge bg-light text-dark border">@res.Category</span>
                         <span class="badge @(Model.IsScoped ? "bg-warning text-dark" : "bg-success")">@res.ScopeLabel</span>
                     </span>
@@ -50,7 +57,14 @@
                     {
                         <div class="small text-muted mb-2">Understood — @res.MatchedEntities</div>
                     }
-                    <p class="fs-6 mb-3">@res.Summary</p>
+                    @if (res.IsRichText)
+                    {
+                        <div class="fs-6 mb-3 ai-rich">@StockLink.Helpers.SafeMarkdown.Render(res.Summary)</div>
+                    }
+                    else
+                    {
+                        <p class="fs-6 mb-3">@res.Summary</p>
+                    }
 
                     @if (res.Kpis.Any())
                     {

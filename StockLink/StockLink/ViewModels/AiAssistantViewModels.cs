@@ -9,6 +9,7 @@ namespace StockLink.ViewModels
         public const string PendingWorkflows = "PendingWorkflows";
         public const string StockLookup = "StockLookup";
         public const string HelpFallback = "HelpFallback";
+        public const string GroundedRag = "GroundedRAG";
     }
 
     public class AiCell
@@ -43,6 +44,10 @@ namespace StockLink.ViewModels
         public string ScopeLabel { get; set; } = string.Empty;
         public string Summary { get; set; } = string.Empty;
         public string? MatchedEntities { get; set; }
+        /// <summary>Which engine produced this answer (Gemini RAG or local analytics).</summary>
+        public string EngineSource { get; set; } = string.Empty;
+        /// <summary>True when Summary is Markdown-ish text to be rendered via the safe renderer.</summary>
+        public bool IsRichText { get; set; }
         public List<AiKpi> Kpis { get; set; } = new();
         public List<string> Columns { get; set; } = new();
         public List<List<AiCell>> Rows { get; set; } = new();

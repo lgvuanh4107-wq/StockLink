@@ -1,7 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using StockLink.Data;
 using StockLink.Models;
 using StockLink.Models.Enums;
@@ -9,7 +10,7 @@ using StockLink.ViewModels;
 
 namespace StockLink.Services
 {
-    public class AiQueryService : IAiQueryService
+    public partial class AiQueryService : IAiQueryService
     {
         private static readonly string[] ShortageKeywords = { "shortage", "low", "critical", "out of stock", "need", "replenish", "missing", "run out", "running out", "stockout" };
         private static readonly string[] ExpiryKeywords = { "expir", "near expiry", "shelf life", "fefo", "spoil", "old batch", "dispose", "expire" };
@@ -27,11 +28,24 @@ namespace StockLink.Services
         private readonly ICurrentUserService _currentUser;
         private readonly IInventoryAnalyticsService _analytics;
 
-        public AiQueryService(AppDbContext context, ICurrentUserService currentUser, IInventoryAnalyticsService analytics)
+        private readonly GeminiApiOptions _geminiOptions;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly ILogger<AiQueryService> _logger;
+
+        public AiQueryService(
+            AppDbContext context,
+            ICurrentUserService currentUser,
+            IInventoryAnalyticsService analytics,
+            IOptions<GeminiApiOptions> geminiOptions,
+            IHttpClientFactory httpClientFactory,
+            ILogger<AiQueryService> logger)
         {
             _context = context;
             _currentUser = currentUser;
             _analytics = analytics;
+            _geminiOptions = geminiOptions.Value;
+            _httpClientFactory = httpClientFactory;
+            _logger = logger;
         }
 
         private bool IsScoped => !_currentUser.IsChainWideRole;
@@ -154,6 +168,24 @@ namespace StockLink.Services
         // ---------- Entry point ----------
 
         public async Task<AiQueryResult> AskAsync(string question)
+        {
+            if (!_geminiOptions.IsConfigured)
+            {
+                var offline = await AskLocalAsync(question);
+                offline.EngineSource = EngineOffline;
+                return offline;
+            }
+
+            var gemini = await TryAskGeminiAsync(question);
+            if (gemini != null) return gemini;
+
+            var fallback = await AskLocalAsync(question);
+            fallback.EngineSource = EngineFallback;
+            return fallback;
+        }
+
+        /// <summary>Deterministic D2 keyword/intent engine (offline + fallback).</summary>
+        private async Task<AiQueryResult> AskLocalAsync(string question)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
             var result = new AiQueryResult { Question = question, ScopeLabel = GetScopeLabel() };
