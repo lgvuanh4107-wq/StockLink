@@ -1,0 +1,183 @@
+@model SettingsIndexViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "System Settings & Transit Times";
+    var canManage = CurrentUser.IsSystemAdmin || CurrentUser.IsSupplyChainManager;
+}
+
+<h2 class="sl-title">System Settings &amp; Transit Times</h2>
+
+<!-- Section A: Operational Parameters -->
+<div class="card sl-card mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="mb-0 fw-bold text-primary">A. Operational Parameters</h5>
+            <small class="text-muted">Chain-wide replenishment, shelf-life acceptance, and approval thresholds</small>
+        </div>
+        @if (!canManage)
+        {
+            <span class="badge bg-secondary">Read-Only View</span>
+        }
+    </div>
+    <form asp-action="UpdateSettings" method="post">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3" style="width: 30%;">Parameter Key</th>
+                            <th style="width: 48%;">Description</th>
+                            <th class="pe-3" style="width: 22%;">Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Settings.Count; i++)
+                        {
+                            var s = Model.Settings[i];
+                            <tr>
+                                <td class="ps-3 font-monospace fw-semibold">
+                                    @s.Key
+                                    <input type="hidden" name="settings[@i].Id" value="@s.Id" />
+                                    <input type="hidden" name="settings[@i].Key" value="@s.Key" />
+                                </td>
+                                <td class="text-muted">@(s.Description ?? "-")</td>
+                                <td class="pe-3">
+                                    @if (canManage)
+                                    {
+                                        <input type="text"
+                                               name="settings[@i].Value"
+                                               value="@s.Value"
+                                               class="form-control form-control-sm font-monospace"
+                                               required />
+                                    }
+                                    else
+                                    {
+                                        <span class="font-monospace fw-semibold">@s.Value</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @if (canManage)
+        {
+            <div class="card-footer bg-white py-3 text-end">
+                <button type="submit" class="btn btn-primary">Save Operational Parameters</button>
+            </div>
+        }
+    </form>
+</div>
+
+<!-- Section B: Custom Facility Transit Times -->
+<div class="card sl-card">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold text-primary">B. Custom Facility Transit Times</h5>
+        <small class="text-muted">Directional transit time overrides (days) used in replenishment &amp; urgent transfer coordination</small>
+    </div>
+
+    @if (canManage)
+    {
+        <div class="card-body border-bottom bg-light">
+            <form asp-action="UpsertTransitTime" method="post" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Origin Facility (From)</label>
+                    <select id="fromFacilitySelect" name="fromFacilityId" asp-items="ViewBag.Facilities" class="form-select" required>
+                        <option value="">-- Select Origin --</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Destination Facility (To)</label>
+                    <select id="toFacilitySelect" name="toFacilityId" asp-items="ViewBag.Facilities" class="form-select" required>
+                        <option value="">-- Select Destination --</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Transit Days</label>
+                    <input id="transitDaysInput" type="number" name="transitDays" step="0.25" min="0.1" max="999.99" value="0.5" class="form-control" required />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Add / Update</button>
+                </div>
+            </form>
+        </div>
+    }
+
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">From Facility</th>
+                        <th>To Facility</th>
+                        <th>Transit Duration</th>
+                        @if (canManage)
+                        {
+                            <th class="text-end pe-3">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.TransitTimes)
+                    {
+                        <tr>
+                            <td class="ps-3">
+                                <span class="font-monospace fw-semibold">@t.FromFacility?.Code</span>
+                                <span class="text-muted small ms-1">@t.FromFacility?.Name</span>
+                            </td>
+                            <td>
+                                <span class="font-monospace fw-semibold">@t.ToFacility?.Code</span>
+                                <span class="text-muted small ms-1">@t.ToFacility?.Name</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-info text-dark">@t.TransitDays.ToString("0.##") days</span>
+                            </td>
+                            @if (canManage)
+                            {
+                                <td class="text-end pe-3 text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            onclick="prefillTransit(@t.FromFacilityId, @t.ToFacilityId, '@t.TransitDays.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)')">
+                                        Select
+                                    </button>
+                                    <form asp-action="DeleteTransitTime" asp-route-id="@t.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Delete custom transit override @t.FromFacility?.Code -> @t.ToFacility?.Code?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                    @if (!Model.TransitTimes.Any())
+                    {
+                        <tr>
+                            <td colspan="@(canManage ? 4 : 3)" class="text-muted text-center py-4">
+                                No custom facility transit time overrides configured.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (canManage)
+{
+    @section Scripts {
+        <script>
+            function prefillTransit(fromId, toId, days) {
+                const fromEl = document.getElementById('fromFacilitySelect');
+                const toEl = document.getElementById('toFacilitySelect');
+                const daysEl = document.getElementById('transitDaysInput');
+                if (fromEl && toEl && daysEl) {
+                    fromEl.value = String(fromId);
+                    toEl.value = String(toId);
+                    daysEl.value = days;
+                    daysEl.focus();
+                }
+            }
+        </script>
+    }
+}

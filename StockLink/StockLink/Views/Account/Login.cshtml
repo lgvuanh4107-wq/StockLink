@@ -1,9 +1,22 @@
 @model LoginViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
 @{
     ViewData["Title"] = "Sign In";
+    var demoAccounts = new (string Role, string Facility, string Email)[]
+    {
+        ("SystemAdmin", "Chain-Wide", "admin@stocklink.com"),
+        ("SupplyChainManager", "Chain-Wide", "chain@stocklink.com"),
+        ("FacilityManager", "DC-NORTH", "mgr.dcnorth@stocklink.com"),
+        ("WarehouseStaff", "DC-NORTH", "staff.dcnorth@stocklink.com"),
+        ("FacilityManager", "SM-TN01", "mgr.tn@stocklink.com"),
+        ("WarehouseStaff", "SM-TN01", "staff.tn@stocklink.com"),
+        ("FacilityManager", "SM-HN01", "mgr.hn@stocklink.com"),
+        ("WarehouseStaff", "SM-HN01", "staff.hn@stocklink.com"),
+        ("Accountant", "Chain-Wide", "accountant@stocklink.com")
+    };
 }
 
-<div class="sl-login-wrap">
+<div class="sl-login-wrap mb-4">
     <div class="card sl-card">
         <div class="card-body p-4">
             <h3 class="sl-title text-center">Sign in to StockLink</h3>
@@ -27,17 +40,63 @@
             </form>
         </div>
     </div>
+</div>
 
-    <div class="card sl-card mt-3">
-        <div class="card-body small">
-            <strong>Default System Admin:</strong>
-            <ul class="mb-0">
-                <li>SystemAdmin: admin@@stocklink.com / Admin@@123</li>
-            </ul>
+@if (Env.IsDevelopment())
+{
+    <div class="card sl-card mx-auto mb-5" style="max-width: 760px;">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-primary">Quick Demo Login (GreenMart Chain)</span>
+            <span class="badge bg-secondary">Password: StockLink@@123</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Role</th>
+                            <th>Facility</th>
+                            <th>Email</th>
+                            <th class="text-end pe-3">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var acc in demoAccounts)
+                        {
+                            <tr>
+                                <td class="ps-3"><span class="badge bg-primary">@acc.Role</span></td>
+                                <td><span class="badge bg-light text-dark border">@acc.Facility</span></td>
+                                <td class="font-monospace small">@acc.Email</td>
+                                <td class="text-end pe-3">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            onclick="fillDemoAccount('@acc.Email')">
+                                        Fill
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
-</div>
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    @if (Env.IsDevelopment())
+    {
+        <script>
+            function fillDemoAccount(email) {
+                const emailInput = document.getElementById('Email');
+                const passwordInput = document.getElementById('Password');
+                if (emailInput && passwordInput) {
+                    emailInput.value = email;
+                    passwordInput.value = 'StockLink@123';
+                    emailInput.focus();
+                }
+            }
+        </script>
+    }
 }

@@ -1,12 +1,19 @@
+@inject StockLink.Services.ICurrentUserService CurrentUser
 @{
     var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
-    string Active(string c) => ctrl == c ? "active" : "";
-    string RoleName() =>
-        User.IsInRole(AppRoles.SystemAdmin) ? "System Admin" :
-        User.IsInRole(AppRoles.SupplyChainManager) ? "Supply Chain Manager" :
-        User.IsInRole(AppRoles.FacilityManager) ? "Facility Manager" :
-        User.IsInRole(AppRoles.WarehouseStaff) ? "Warehouse Staff" :
-        User.IsInRole(AppRoles.Accountant) ? "Accountant" : "";
+    string Active(params string[] controllers) =>
+        controllers.Any(c => string.Equals(c, ctrl, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+
+    var showOperations = CurrentUser.IsSupplyChainManager
+        || CurrentUser.IsFacilityManager
+        || CurrentUser.IsWarehouseStaff
+        || CurrentUser.IsAccountant;
+
+    var showMasterData = CurrentUser.IsSystemAdmin
+        || CurrentUser.IsSupplyChainManager
+        || CurrentUser.IsAccountant;
+
+    var showAuditLogs = CurrentUser.IsSystemAdmin || CurrentUser.IsAccountant;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -20,29 +27,83 @@
 <body>
     <header>
         <nav class="navbar navbar-expand-lg navbar-dark sl-navbar">
-            <div class="container">
+            <div class="container-fluid px-lg-4">
                 <a class="navbar-brand fw-bold" asp-controller="Home" asp-action="Index">
                     <span class="sl-logo">SL</span>StockLink
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="mainNav">
-                    @if (User.Identity?.IsAuthenticated == true)
+                    @if (CurrentUser.IsAuthenticated)
                     {
-                        <ul class="navbar-nav me-auto">
-                            <li class="nav-item"><a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">Dashboard</a></li>
-                            <li class="nav-item"><a class="nav-link @Active("Products")" asp-controller="Products" asp-action="Index">Products</a></li>
-                            @if (User.IsInRole(AppRoles.SystemAdmin))
+                        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                            <li class="nav-item">
+                                <a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">Dashboard</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @Active("StockLots")" asp-controller="StockLots" asp-action="Index">Inventory Lots</a>
+                            </li>
+
+                            @if (showOperations)
                             {
-                                <li class="nav-item"><a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index">Accounts</a></li>
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @Active("Receipts", "Issues", "Transfers", "Stocktakes")" href="#" id="operationsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Operations
+                                    </a>
+                                    <ul class="dropdown-menu" aria-labelledby="operationsDropdown">
+                                        <li><a class="dropdown-item" asp-controller="Receipts" asp-action="Index">Receipts</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Issues" asp-action="Index">Issues</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Transfers" asp-action="Index">Transfers</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Stocktakes" asp-action="Index">Stocktakes</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @if (CurrentUser.IsSupplyChainManager)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @Active("Coordination")" asp-controller="Coordination" asp-action="Index">Coordination</a>
+                                </li>
+                            }
+
+                            @if (showMasterData)
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @Active("Products", "Categories", "Facilities", "Suppliers", "Settings")" href="#" id="masterDataDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Master Data
+                                    </a>
+                                    <ul class="dropdown-menu" aria-labelledby="masterDataDropdown">
+                                        <li><a class="dropdown-item" asp-controller="Products" asp-action="Index">Products</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Categories" asp-action="Index">Categories</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Facilities" asp-action="Index">Facilities</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Suppliers" asp-action="Index">Suppliers</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Settings" asp-action="Index">Settings</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @if (CurrentUser.IsSystemAdmin)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index">Users</a>
+                                </li>
+                            }
+
+                            @if (showAuditLogs)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @Active("AuditLogs")" asp-controller="AuditLogs" asp-action="Index">Audit Logs</a>
+                                </li>
                             }
                         </ul>
-                        <div class="d-flex align-items-center text-white">
-                            <span class="me-2">Hello, <strong>@User.Identity!.Name</strong></span>
-                            <span class="badge bg-light text-primary me-3">@RoleName()</span>
-                            <form asp-controller="Account" asp-action="Logout" method="post" class="mb-0">
-                                <button type="submit" class="btn btn-sm btn-outline-light">Sign Out</button>
+
+                        <div class="d-flex flex-wrap align-items-center gap-2 text-white">
+                            <span class="fw-semibold">@CurrentUser.FullName</span>
+                            <span class="badge bg-light text-primary">@CurrentUser.Role</span>
+                            <span class="badge bg-info text-dark">@(CurrentUser.FacilityName ?? "Chain-Wide")</span>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="mb-0 ms-1">
+                                <button type="submit" class="btn btn-sm btn-outline-light">Logout</button>
                             </form>
                         </div>
                     }
@@ -63,6 +124,13 @@
             {
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
                     @msg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Error"] is string err)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @err
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             }

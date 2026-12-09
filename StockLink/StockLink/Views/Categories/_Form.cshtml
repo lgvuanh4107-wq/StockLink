@@ -1,0 +1,11 @@
+@model Category
+<div class="mb-3">
+    <label asp-for="Name" class="form-label">Category Name</label>
+    <input asp-for="Name" class="form-control" placeholder="e.g., Bakery &amp; Snacks" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Description" class="form-label"></label>
+    <textarea asp-for="Description" class="form-control" rows="3" placeholder="Brief description of products in this category..."></textarea>
+    <span asp-validation-for="Description" class="text-danger"></span>
+</div>

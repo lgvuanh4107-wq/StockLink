@@ -1,0 +1,23 @@
+@model Facility
+@{
+    ViewData["Title"] = "Edit Facility";
+}
+
+<h2 class="sl-title">Edit Facility</h2>
+<div class="card sl-card">
+    <div class="card-body">
+        <form asp-action="Edit" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <input type="hidden" asp-for="Id" />
+            <partial name="_Form" />
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">Update Facility</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

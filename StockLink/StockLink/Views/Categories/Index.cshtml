@@ -1,0 +1,76 @@
+@model IEnumerable<CategoryRowViewModel>
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Categories";
+    var canManage = CurrentUser.IsSystemAdmin || CurrentUser.IsSupplyChainManager;
+    var search = ViewData["Search"] as string;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">Product Categories</h2>
+    @if (canManage)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ Add Category</a>
+    }
+</div>
+
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label small text-muted mb-1">Search by Category Name</label>
+                <input type="text" name="search" value="@search" class="form-control" placeholder="Category name..." />
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Search</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Category Name</th>
+                        <th>Description</th>
+                        <th class="text-center">Linked Products</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model)
+                    {
+                        <tr>
+                            <td class="ps-3"><strong>@c.Name</strong></td>
+                            <td class="text-muted">@(c.Description ?? "-")</td>
+                            <td class="text-center">
+                                <span class="badge @(c.ProductCount > 0 ? "bg-primary" : "bg-secondary")">@c.ProductCount</span>
+                            </td>
+                            <td class="text-end pe-3 text-nowrap">
+                                <a asp-action="Details" asp-route-id="@c.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                @if (canManage)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-sm btn-warning">Edit</a>
+                                    <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Delete category \'@c.Name\'? Categories with linked products cannot be deleted.');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-muted text-center py-4">No categories found.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

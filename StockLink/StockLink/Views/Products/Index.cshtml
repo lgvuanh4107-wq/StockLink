@@ -1,62 +1,129 @@
 @model IEnumerable<Product>
+@inject ICurrentUserService CurrentUser
 @{
     ViewData["Title"] = "Products";
-    var canEdit = User.IsInRole(AppRoles.SupplyChainManager);
+    var canManage = CurrentUser.IsSystemAdmin || CurrentUser.IsSupplyChainManager;
+    var search = ViewData["Search"] as string;
+    var selectedStorage = ViewData["SelectedStorageType"] as StorageType?;
+    var selectedIsActive = ViewData["SelectedIsActive"] as bool?;
+
+    string StorageBadgeClass(StorageType s) => s switch
+    {
+        StorageType.Chilled => "bg-info text-dark",
+        StorageType.Frozen => "bg-primary",
+        _ => "bg-secondary"
+    };
 }
+
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="sl-title mb-0">Product Catalog</h2>
-    @if (canEdit)
+    @if (canManage)
     {
         <a asp-action="Create" class="btn btn-primary">+ Add Product</a>
     }
 </div>
+
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Search</label>
+                <input type="text" name="search" value="@search" class="form-control" placeholder="Code, Barcode, or Name..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Category</label>
+                <select name="categoryId" asp-items="ViewBag.Categories" class="form-select">
+                    <option value="">All Categories</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Storage Type</label>
+                <select name="storageType" class="form-select">
+                    <option value="">All Storage</option>
+                    <option value="@StorageType.Ambient" selected="@(selectedStorage == StorageType.Ambient)">Ambient</option>
+                    <option value="@StorageType.Chilled" selected="@(selectedStorage == StorageType.Chilled)">Chilled</option>
+                    <option value="@StorageType.Frozen" selected="@(selectedStorage == StorageType.Frozen)">Frozen</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="isActive" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="true" selected="@(selectedIsActive == true)">Active</option>
+                    <option value="false" selected="@(selectedIsActive == false)">Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="card sl-card">
     <div class="card-body p-0">
-        <table class="table table-hover mb-0 align-middle">
-            <thead>
-                <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Category</th>
-                    <th>Unit</th>
-                    <th>Storage</th>
-                    <th>Ref. Cost</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var p in Model)
-                {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
                     <tr>
-                        <td>@p.Code</td>
-                        <td><strong>@p.Name</strong></td>
-                        <td>@p.Category?.Name</td>
-                        <td>@p.Unit</td>
-                        <td>@p.StorageType</td>
-                        <td>@p.ReferenceCost.ToString("N2")</td>
-                        <td>
-                            <span class="badge @(p.IsActive ? "bg-success" : "bg-secondary")">
-                                @(p.IsActive ? "Active" : "Inactive")
-                            </span>
-                        </td>
-                        <td>
-                            <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-info text-white">Details</a>
-                            @if (canEdit)
-                            {
-                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-warning">Edit</a>
-                                <a asp-action="Delete" asp-route-id="@p.Id" class="btn btn-sm btn-danger">Deactivate</a>
-                            }
-                        </td>
+                        <th class="ps-3">Code</th>
+                        <th>Barcode</th>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th>Unit</th>
+                        <th>Storage Type</th>
+                        <th>Shelf Life / Warning</th>
+                        <th class="text-end">Reference Cost</th>
+                        <th>Status</th>
+                        <th class="text-end pe-3">Actions</th>
                     </tr>
-                }
-                @if (!Model.Any())
-                {
-                    <tr>
-                        <td colspan="8" class="text-muted text-center py-3">No products found.</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace fw-semibold">@p.Code</td>
+                            <td class="font-monospace small text-muted">@(p.Barcode ?? "-")</td>
+                            <td><strong>@p.Name</strong></td>
+                            <td>@p.Category?.Name</td>
+                            <td>@p.Unit</td>
+                            <td>
+                                <span class="badge @StorageBadgeClass(p.StorageType)">@p.StorageType</span>
+                            </td>
+                            <td class="text-nowrap">
+                                <span>@p.StandardShelfLifeDays d</span>
+                                <span class="text-muted small">(Warn: @p.ExpiryWarningDays d)</span>
+                            </td>
+                            <td class="text-end text-nowrap">@p.ReferenceCost.ToString("N0") VND</td>
+                            <td>
+                                <span class="badge @(p.IsActive ? "bg-success" : "bg-secondary")">
+                                    @(p.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td class="text-end pe-3 text-nowrap">
+                                <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                @if (canManage)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-warning">Edit</a>
+                                    <form asp-action="ToggleActive" asp-route-id="@p.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Are you sure you want to @(p.IsActive ? "deactivate" : "activate") product @p.Code?');">
+                                        <button type="submit" class="btn btn-sm @(p.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                                            @(p.IsActive ? "Deactivate" : "Activate")
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="10" class="text-muted text-center py-4">No products match the current filter.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>

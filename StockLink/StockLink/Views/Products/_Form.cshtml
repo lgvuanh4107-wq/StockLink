@@ -2,53 +2,94 @@
 <div class="row">
     <div class="col-md-4 mb-3">
         <label asp-for="Code" class="form-label"></label>
-        <input asp-for="Code" class="form-control" />
+        <input asp-for="Code" class="form-control font-monospace" placeholder="e.g., NDL-004" />
         <span asp-validation-for="Code" class="text-danger"></span>
     </div>
     <div class="col-md-4 mb-3">
-        <label asp-for="Barcode" class="form-label"></label>
-        <input asp-for="Barcode" class="form-control" />
+        <label asp-for="Barcode" class="form-label">Barcode (Optional)</label>
+        <input asp-for="Barcode" class="form-control font-monospace" placeholder="EAN-13 barcode" />
         <span asp-validation-for="Barcode" class="text-danger"></span>
     </div>
     <div class="col-md-4 mb-3">
-        <label asp-for="Name" class="form-label"></label>
-        <input asp-for="Name" class="form-control" />
-        <span asp-validation-for="Name" class="text-danger"></span>
-    </div>
-</div>
-<div class="row">
-    <div class="col-md-4 mb-3">
         <label asp-for="CategoryId" class="form-label"></label>
         <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select"></select>
-    </div>
-    <div class="col-md-4 mb-3">
-        <label asp-for="Unit" class="form-label"></label>
-        <input asp-for="Unit" class="form-control" />
-        <span asp-validation-for="Unit" class="text-danger"></span>
-    </div>
-    <div class="col-md-4 mb-3">
-        <label asp-for="StorageType" class="form-label"></label>
-        <select asp-for="StorageType" asp-items="Html.GetEnumSelectList<StorageType>()" class="form-select"></select>
+        <span asp-validation-for="CategoryId" class="text-danger"></span>
     </div>
 </div>
+
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" placeholder="e.g., Hao Hao Instant Noodles (Box of 30)" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-3 mb-3">
+        <label asp-for="Unit" class="form-label"></label>
+        <input asp-for="Unit" list="unitSuggestions" class="form-control" placeholder="Box, Bag, Pack, Kg..." />
+        <datalist id="unitSuggestions">
+            <option value="Box"></option>
+            <option value="Bag"></option>
+            <option value="Pack"></option>
+            <option value="Bottle"></option>
+            <option value="Case"></option>
+            <option value="Carton"></option>
+            <option value="Tray"></option>
+            <option value="Bunch"></option>
+            <option value="Kg"></option>
+        </datalist>
+        <span asp-validation-for="Unit" class="text-danger"></span>
+    </div>
+    <div class="col-md-3 mb-3">
+        <label asp-for="StorageType" class="form-label"></label>
+        <select asp-for="StorageType" asp-items="Html.GetEnumSelectList<StorageType>()" class="form-select"></select>
+        <span asp-validation-for="StorageType" class="text-danger"></span>
+    </div>
+</div>
+
 <div class="row">
     <div class="col-md-4 mb-3">
         <label asp-for="StandardShelfLifeDays" class="form-label"></label>
-        <input asp-for="StandardShelfLifeDays" class="form-control" />
+        <input asp-for="StandardShelfLifeDays" type="number" min="1" class="form-control" />
         <span asp-validation-for="StandardShelfLifeDays" class="text-danger"></span>
     </div>
     <div class="col-md-4 mb-3">
         <label asp-for="ExpiryWarningDays" class="form-label"></label>
-        <input asp-for="ExpiryWarningDays" class="form-control" />
+        <input asp-for="ExpiryWarningDays" type="number" min="1" class="form-control" />
+        <div class="form-text">Defaults to 25% of shelf life (min 2 days).</div>
         <span asp-validation-for="ExpiryWarningDays" class="text-danger"></span>
     </div>
     <div class="col-md-4 mb-3">
         <label asp-for="ReferenceCost" class="form-label"></label>
-        <input asp-for="ReferenceCost" class="form-control" />
+        <input asp-for="ReferenceCost" type="number" min="0" step="0.01" class="form-control" />
         <span asp-validation-for="ReferenceCost" class="text-danger"></span>
     </div>
 </div>
-<div class="form-check mb-3">
+
+<div class="form-check">
     <input asp-for="IsActive" class="form-check-input" />
-    <label asp-for="IsActive" class="form-check-label"></label>
+    <label asp-for="IsActive" class="form-check-label">Active Product</label>
 </div>
+
+@if (Model.Id == 0)
+{
+    <script>
+        (function () {
+            const shelfLifeInput = document.getElementById('StandardShelfLifeDays');
+            const warningInput = document.getElementById('ExpiryWarningDays');
+            if (!shelfLifeInput || !warningInput) return;
+
+            let warningCustomized = false;
+            warningInput.addEventListener('input', function () {
+                warningCustomized = true;
+            });
+
+            shelfLifeInput.addEventListener('input', function () {
+                if (warningCustomized) return;
+                const shelfLife = parseInt(shelfLifeInput.value, 10);
+                if (!isNaN(shelfLife) && shelfLife > 0) {
+                    warningInput.value = Math.max(2, Math.round(shelfLife * 0.25));
+                }
+            });
+        })();
+    </script>
+}

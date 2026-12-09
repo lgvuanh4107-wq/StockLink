@@ -1,0 +1,42 @@
+@model Supplier
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <label asp-for="Code" class="form-label">Supplier Code</label>
+        <input asp-for="Code" class="form-control font-monospace" placeholder="e.g., SUP-05" />
+        <span asp-validation-for="Code" class="text-danger"></span>
+    </div>
+    <div class="col-md-8 mb-3">
+        <label asp-for="Name" class="form-label">Supplier Name</label>
+        <input asp-for="Name" class="form-control" placeholder="e.g., Masan Consumer Corp" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <label asp-for="ContactName" class="form-label">Contact Person</label>
+        <input asp-for="ContactName" class="form-control" placeholder="Full name" />
+        <span asp-validation-for="ContactName" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Phone" class="form-label"></label>
+        <input asp-for="Phone" class="form-control" placeholder="e.g., 028-3822-9999" />
+        <span asp-validation-for="Phone" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" placeholder="contact@supplier.vn" />
+        <span asp-validation-for="Email" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Address" class="form-label"></label>
+    <input asp-for="Address" class="form-control" placeholder="Street address, industrial zone, city" />
+    <span asp-validation-for="Address" class="text-danger"></span>
+</div>
+
+<div class="form-check">
+    <input asp-for="IsActive" class="form-check-input" />
+    <label asp-for="IsActive" class="form-check-label">Active Supplier</label>
+</div>

@@ -1,0 +1,58 @@
+@model Facility
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <label asp-for="Code" class="form-label">Facility Code</label>
+        <input asp-for="Code" class="form-control font-monospace" placeholder="e.g., SM-HN02" />
+        <span asp-validation-for="Code" class="text-danger"></span>
+    </div>
+    <div class="col-md-8 mb-3">
+        <label asp-for="Name" class="form-label">Facility Name</label>
+        <input asp-for="Name" class="form-control" placeholder="e.g., GreenMart Hanoi Dong Da" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <label asp-for="Type" class="form-label">Facility Type</label>
+        <select asp-for="Type" asp-items="Html.GetEnumSelectList<FacilityType>()" class="form-select"></select>
+        <span asp-validation-for="Type" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Province" class="form-label"></label>
+        <input asp-for="Province" class="form-control" placeholder="e.g., Hanoi" />
+        <span asp-validation-for="Province" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Region" class="form-label"></label>
+        <select asp-for="Region" asp-items="Html.GetEnumSelectList<Region>()" class="form-select"></select>
+        <span asp-validation-for="Region" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Address" class="form-label"></label>
+    <input asp-for="Address" class="form-control" placeholder="Street address, district, province" />
+    <span asp-validation-for="Address" class="text-danger"></span>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="form-check">
+            <input asp-for="HasChilledStorage" class="form-check-input" />
+            <label asp-for="HasChilledStorage" class="form-check-label">Has Chilled Storage (0&deg;C &ndash; 8&deg;C)</label>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="form-check">
+            <input asp-for="HasFrozenStorage" class="form-check-input" />
+            <label asp-for="HasFrozenStorage" class="form-check-label">Has Frozen Storage (-18&deg;C)</label>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="form-check">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label">Active Facility</label>
+        </div>
+    </div>
+</div>

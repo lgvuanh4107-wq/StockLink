@@ -1,0 +1,95 @@
+@model IEnumerable<Supplier>
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Suppliers";
+    var canManage = CurrentUser.IsSystemAdmin || CurrentUser.IsSupplyChainManager;
+    var search = ViewData["Search"] as string;
+    var selectedIsActive = ViewData["SelectedIsActive"] as bool?;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">Suppliers</h2>
+    @if (canManage)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ Add Supplier</a>
+    }
+</div>
+
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small text-muted mb-1">Search</label>
+                <input type="text" name="search" value="@search" class="form-control" placeholder="Code, Name, or Phone..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="isActive" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="true" selected="@(selectedIsActive == true)">Active</option>
+                    <option value="false" selected="@(selectedIsActive == false)">Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Code</th>
+                        <th>Supplier Name</th>
+                        <th>Contact Person</th>
+                        <th>Phone</th>
+                        <th>Email</th>
+                        <th>Status</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace fw-semibold">@s.Code</td>
+                            <td><strong>@s.Name</strong></td>
+                            <td>@(s.ContactName ?? "-")</td>
+                            <td>@(s.Phone ?? "-")</td>
+                            <td>@(s.Email ?? "-")</td>
+                            <td>
+                                <span class="badge @(s.IsActive ? "bg-success" : "bg-secondary")">
+                                    @(s.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td class="text-end pe-3 text-nowrap">
+                                <a asp-action="Details" asp-route-id="@s.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                @if (canManage)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-sm btn-warning">Edit</a>
+                                    <form asp-action="ToggleActive" asp-route-id="@s.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Are you sure you want to @(s.IsActive ? "deactivate" : "activate") supplier @s.Code?');">
+                                        <button type="submit" class="btn btn-sm @(s.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                                            @(s.IsActive ? "Deactivate" : "Activate")
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-muted text-center py-4">No suppliers match the current filter.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,125 @@
+@model IEnumerable<Facility>
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Facilities";
+    var canManage = CurrentUser.IsSystemAdmin || CurrentUser.IsSupplyChainManager;
+    var search = ViewData["Search"] as string;
+    var selectedType = ViewData["SelectedType"] as FacilityType?;
+    var selectedIsActive = ViewData["SelectedIsActive"] as bool?;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">Facilities</h2>
+    @if (canManage)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ Add Facility</a>
+    }
+</div>
+
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Search</label>
+                <input type="text" name="search" value="@search" class="form-control" placeholder="Code, Name, or Province..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Facility Type</label>
+                <select name="type" class="form-select">
+                    <option value="">All Types</option>
+                    <option value="@FacilityType.DistributionCenter" selected="@(selectedType == FacilityType.DistributionCenter)">Distribution Center</option>
+                    <option value="@FacilityType.Supermarket" selected="@(selectedType == FacilityType.Supermarket)">Supermarket</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="isActive" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="true" selected="@(selectedIsActive == true)">Active</option>
+                    <option value="false" selected="@(selectedIsActive == false)">Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Code</th>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Province</th>
+                        <th>Region</th>
+                        <th>Storage</th>
+                        <th>Status</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace fw-semibold">@f.Code</td>
+                            <td><strong>@f.Name</strong></td>
+                            <td>
+                                @if (f.Type == FacilityType.DistributionCenter)
+                                {
+                                    <span class="badge bg-primary">Distribution Center</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-info text-dark">Supermarket</span>
+                                }
+                            </td>
+                            <td>@f.Province</td>
+                            <td><span class="badge bg-light text-dark border">@f.Region</span></td>
+                            <td>
+                                <span class="badge bg-secondary">Ambient</span>
+                                @if (f.HasChilledStorage)
+                                {
+                                    <span class="badge bg-info text-dark">Chilled</span>
+                                }
+                                @if (f.HasFrozenStorage)
+                                {
+                                    <span class="badge bg-primary">Frozen</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @(f.IsActive ? "bg-success" : "bg-secondary")">
+                                    @(f.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td class="text-end pe-3 text-nowrap">
+                                <a asp-action="Details" asp-route-id="@f.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                @if (canManage)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@f.Id" class="btn btn-sm btn-warning">Edit</a>
+                                    <form asp-action="ToggleActive" asp-route-id="@f.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Are you sure you want to @(f.IsActive ? "deactivate" : "activate") facility @f.Code?');">
+                                        <button type="submit" class="btn btn-sm @(f.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                                            @(f.IsActive ? "Deactivate" : "Activate")
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-muted text-center py-4">No facilities match the current filter.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

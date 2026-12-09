@@ -31,16 +31,16 @@ namespace StockLink.Models
         [Display(Name = "Storage Type")]
         public StorageType StorageType { get; set; } = StorageType.Ambient;
 
-        [Range(0, 36500, ErrorMessage = "Shelf life days must be 0 or greater.")]
+        [Range(1, 36500, ErrorMessage = "Standard shelf life must be greater than 0.")]
         [Display(Name = "Standard Shelf Life (Days)")]
         public int StandardShelfLifeDays { get; set; }
 
-        [Range(0, 36500, ErrorMessage = "Expiry warning days must be 0 or greater.")]
+        [Range(1, 36500, ErrorMessage = "Expiry warning window must be at least 1 day.")]
         [Display(Name = "Expiry Warning (Days)")]
         public int ExpiryWarningDays { get; set; }
 
         [Range(0, 1000000000, ErrorMessage = "Reference cost must be 0 or greater.")]
-        [Display(Name = "Reference Cost")]
+        [Display(Name = "Reference Cost (VND)")]
         public decimal ReferenceCost { get; set; }
 
         [Display(Name = "Active")]

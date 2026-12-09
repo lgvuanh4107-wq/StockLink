@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using StockLink.Data;
 using StockLink.Models;
+using StockLink.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,12 +23,39 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
-// 3. MVC (English-only)
+// 3. Role & Facility-Based Security Services and Authorization Policies
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireRole(AppRoles.SystemAdmin));
+
+    options.AddPolicy("ManageMasterData", policy =>
+        policy.RequireRole(AppRoles.SystemAdmin, AppRoles.SupplyChainManager));
+
+    options.AddPolicy("ChainWideApprove", policy =>
+        policy.RequireRole(AppRoles.SupplyChainManager));
+
+    options.AddPolicy("OperationalAccess", policy =>
+        policy.RequireRole(AppRoles.SupplyChainManager, AppRoles.FacilityManager, AppRoles.WarehouseStaff));
+
+    options.AddPolicy("ReadOnlyChainOrFacility", policy =>
+        policy.RequireRole(
+            AppRoles.SystemAdmin,
+            AppRoles.SupplyChainManager,
+            AppRoles.FacilityManager,
+            AppRoles.WarehouseStaff,
+            AppRoles.Accountant));
+});
+
+// 4. MVC (English-only)
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
 
-// 4. Apply migrations and seed core roles + default SystemAdmin account
+// 5. Apply migrations and seed core roles + default SystemAdmin account
 using (var scope = app.Services.CreateScope())
 {
     await DbSeeder.SeedAsync(scope.ServiceProvider);

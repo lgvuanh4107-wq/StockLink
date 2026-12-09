@@ -1,0 +1,81 @@
+@model Supplier
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Supplier Details";
+    var canManage = CurrentUser.IsSystemAdmin || CurrentUser.IsSupplyChainManager;
+    var batchCount = (int)(ViewData["BatchCount"] ?? 0);
+    var receiptCount = (int)(ViewData["ReceiptCount"] ?? 0);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">@Model.Code &mdash; @Model.Name</h2>
+    <div class="d-flex gap-2">
+        @if (canManage)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">Edit</a>
+            <form asp-action="ToggleActive" asp-route-id="@Model.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Are you sure you want to @(Model.IsActive ? "deactivate" : "activate") supplier @Model.Code?');">
+                <button type="submit" class="btn @(Model.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                    @(Model.IsActive ? "Deactivate" : "Activate")
+                </button>
+            </form>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to List</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-8">
+        <div class="card sl-card h-100">
+            <div class="card-body">
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Supplier Code</div>
+                    <div class="col-sm-8 font-monospace fw-bold">@Model.Code</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Supplier Name</div>
+                    <div class="col-sm-8">@Model.Name</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Contact Person</div>
+                    <div class="col-sm-8">@(Model.ContactName ?? "-")</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Phone</div>
+                    <div class="col-sm-8">@(Model.Phone ?? "-")</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Email</div>
+                    <div class="col-sm-8">@(Model.Email ?? "-")</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Address</div>
+                    <div class="col-sm-8">@(Model.Address ?? "-")</div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-4 text-muted">Status</div>
+                    <div class="col-sm-8">
+                        <span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">
+                            @(Model.IsActive ? "Active" : "Inactive")
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat mb-3">
+            <div class="card-body">
+                <div class="text-muted">Supplied Batches</div>
+                <div class="num">@batchCount</div>
+            </div>
+        </div>
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted">Stock Receipts</div>
+                <div class="num">@receiptCount</div>
+            </div>
+        </div>
+    </div>
+</div>

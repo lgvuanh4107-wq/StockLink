@@ -1,0 +1,120 @@
+@model Facility
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Facility Details";
+    var canManage = CurrentUser.IsSystemAdmin || CurrentUser.IsSupplyChainManager;
+    var userCount = (int)(ViewData["UserCount"] ?? 0);
+    var stockLotCount = (int)(ViewData["StockLotCount"] ?? 0);
+    var outboundTransits = ViewData["OutboundTransits"] as List<TransitTime> ?? new List<TransitTime>();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="sl-title mb-0">@Model.Code &mdash; @Model.Name</h2>
+    <div class="d-flex gap-2">
+        @if (canManage)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">Edit</a>
+            <form asp-action="ToggleActive" asp-route-id="@Model.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Are you sure you want to @(Model.IsActive ? "deactivate" : "activate") facility @Model.Code?');">
+                <button type="submit" class="btn @(Model.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                    @(Model.IsActive ? "Deactivate" : "Activate")
+                </button>
+            </form>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to List</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card sl-card h-100">
+            <div class="card-body">
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Code</div>
+                    <div class="col-sm-8 font-monospace fw-bold">@Model.Code</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Type</div>
+                    <div class="col-sm-8">
+                        <span class="badge @(Model.Type == FacilityType.DistributionCenter ? "bg-primary" : "bg-info text-dark")">
+                            @(Model.Type == FacilityType.DistributionCenter ? "Distribution Center" : "Supermarket")
+                        </span>
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Province / Region</div>
+                    <div class="col-sm-8">@Model.Province <span class="badge bg-light text-dark border ms-1">@Model.Region</span></div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Address</div>
+                    <div class="col-sm-8">@Model.Address</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Storage Capabilities</div>
+                    <div class="col-sm-8">
+                        <span class="badge bg-secondary">Ambient</span>
+                        @if (Model.HasChilledStorage)
+                        {
+                            <span class="badge bg-info text-dark">Chilled</span>
+                        }
+                        @if (Model.HasFrozenStorage)
+                        {
+                            <span class="badge bg-primary">Frozen</span>
+                        }
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-4 text-muted">Status</div>
+                    <div class="col-sm-8">
+                        <span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">
+                            @(Model.IsActive ? "Active" : "Inactive")
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat mb-3">
+            <div class="card-body">
+                <div class="text-muted">Active Assigned Staff</div>
+                <div class="num">@userCount</div>
+            </div>
+        </div>
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted">Active Stock Lots</div>
+                <div class="num">@stockLotCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (outboundTransits.Any())
+{
+    <h5 class="sl-title">Configured Outbound Transit Times</h5>
+    <div class="card sl-card">
+        <div class="card-body p-0">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Destination Code</th>
+                        <th>Destination Name</th>
+                        <th>Transit Time (Days)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in outboundTransits)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace">@t.ToFacility?.Code</td>
+                            <td>@t.ToFacility?.Name</td>
+                            <td>@t.TransitDays.ToString("0.##") days</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
