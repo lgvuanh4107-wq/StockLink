@@ -1,0 +1,211 @@
+@model TransferCreateViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "New Transfer Order";
+    var products = ViewData["Products"] as List<ProductLookupOptionViewModel> ?? new List<ProductLookupOptionViewModel>();
+    var availJson = ViewData["AvailabilityJson"] as string ?? "{}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Create Inter-Facility Transfer Order</h2>
+        <small class="text-muted">
+            Lots are automatically allocated and reserved in <strong>FEFO</strong> order upon Supply Chain Manager approval.
+        </small>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to Transfers</a>
+</div>
+
+<form id="transferCreateForm" asp-action="Create" method="post">
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+    <!-- Header Card -->
+    <div class="card sl-card mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 fw-bold text-primary">1. Route &amp; Priority</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label asp-for="FromFacilityId" class="form-label fw-semibold">Origin Facility (From)</label>
+                    <select asp-for="FromFacilityId" asp-items="ViewBag.FromFacilities" class="form-select" required>
+                        <option value="">-- Select Origin Facility --</option>
+                    </select>
+                    <span asp-validation-for="FromFacilityId" class="text-danger"></span>
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="ToFacilityId" class="form-label fw-semibold">Destination Facility (To)</label>
+                    <select asp-for="ToFacilityId" asp-items="ViewBag.ToFacilities" class="form-select" required>
+                        <option value="">-- Select Destination Facility --</option>
+                    </select>
+                    <span asp-validation-for="ToFacilityId" class="text-danger"></span>
+                </div>
+                <div class="col-md-2 d-flex align-items-end pb-2">
+                    <div class="form-check">
+                        <input asp-for="IsUrgent" class="form-check-input" />
+                        <label asp-for="IsUrgent" class="form-check-label fw-bold text-danger">URGENT</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Reason" class="form-label fw-semibold">Transfer Reason / Coordination Note</label>
+                    <input asp-for="Reason" class="form-control" placeholder="e.g., Emergency disaster replenishment for Thai Nguyen surge demand..." />
+                    <span asp-validation-for="Reason" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Lines Card -->
+    <div class="card sl-card">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-primary">2. Products &amp; Requested Quantities</h5>
+            <button type="button" id="addTransferRowBtn" class="btn btn-sm btn-outline-primary">+ Add Product Row</button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 52%;">Product</th>
+                            <th style="width: 23%;">Available at Origin (Non-Expired)</th>
+                            <th style="width: 18%;">Requested Qty</th>
+                            <th class="text-center" style="width: 7%;">Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transferItemsBody">
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var line = Model.Items[i];
+                            <tr class="transfer-item-row">
+                                <td>
+                                    <select name="Items[@i].ProductId" class="form-select form-select-sm trf-product-select" required>
+                                        <option value="">-- Select Product --</option>
+                                        @foreach (var p in products)
+                                        {
+                                            <option value="@p.Id"
+                                                    selected="@(line.ProductId == p.Id)"
+                                                    data-unit="@p.Unit">
+                                                @p.Code — @p.Name (@p.Unit, @p.StorageType)
+                                            </option>
+                                        }
+                                    </select>
+                                </td>
+                                <td class="origin-avail-cell small text-muted">Select origin &amp; product</td>
+                                <td>
+                                    <input type="number" name="Items[@i].RequestedQuantity" value="@line.RequestedQuantity" min="1" class="form-control form-control-sm trf-qty-input" required />
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-trf-row-btn" title="Remove">&times;</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3 d-flex flex-wrap justify-content-end gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" name="submitAction" value="Draft" class="btn btn-outline-primary">Save as Draft</button>
+            <button type="submit" name="submitAction" value="Submit" class="btn btn-primary">Submit for Approval</button>
+            @if (CurrentUser.IsSupplyChainManager)
+            {
+                <button type="submit" name="submitAction" value="CreateAndApprove" class="btn btn-success">
+                    Create &amp; Approve (FEFO Reserve)
+                </button>
+            }
+        </div>
+    </div>
+</form>
+
+<template id="transferRowTemplate">
+    <tr class="transfer-item-row">
+        <td>
+            <select class="form-select form-select-sm trf-product-select" required>
+                <option value="">-- Select Product --</option>
+                @foreach (var p in products)
+                {
+                    <option value="@p.Id" data-unit="@p.Unit">
+                        @p.Code — @p.Name (@p.Unit, @p.StorageType)
+                    </option>
+                }
+            </select>
+        </td>
+        <td class="origin-avail-cell small text-muted">Select origin &amp; product</td>
+        <td>
+            <input type="number" value="10" min="1" class="form-control form-control-sm trf-qty-input" required />
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-trf-row-btn" title="Remove">&times;</button>
+        </td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const availMap = @Html.Raw(availJson);
+            const fromSelect = document.getElementById('FromFacilityId');
+            const tbody = document.getElementById('transferItemsBody');
+            const addBtn = document.getElementById('addTransferRowBtn');
+            const template = document.getElementById('transferRowTemplate');
+            const form = document.getElementById('transferCreateForm');
+
+            function reindex() {
+                tbody.querySelectorAll('.transfer-item-row').forEach((tr, idx) => {
+                    tr.querySelector('.trf-product-select').name = `Items[${idx}].ProductId`;
+                    tr.querySelector('.trf-qty-input').name = `Items[${idx}].RequestedQuantity`;
+                });
+            }
+
+            function refreshRowAvailability(tr) {
+                const fromId = fromSelect.value;
+                const prodSelect = tr.querySelector('.trf-product-select');
+                const prodId = prodSelect.value;
+                const cell = tr.querySelector('.origin-avail-cell');
+                const opt = prodSelect.options[prodSelect.selectedIndex];
+                const unit = (opt && opt.dataset.unit) ? opt.dataset.unit : '';
+
+                if (!fromId || !prodId) {
+                    cell.innerHTML = '<span class="text-muted">Select origin &amp; product</span>';
+                    return;
+                }
+
+                const key = `${fromId}:${prodId}`;
+                const avail = availMap[key] || 0;
+                const badgeCls = avail > 0 ? 'bg-success' : 'bg-danger';
+                cell.innerHTML = `<span class="badge ${badgeCls}">${avail.toLocaleString('en-US')} ${unit}</span>`;
+            }
+
+            function refreshAllRows() {
+                tbody.querySelectorAll('.transfer-item-row').forEach(refreshRowAvailability);
+            }
+
+            function wireRow(tr) {
+                tr.querySelector('.trf-product-select').addEventListener('change', function () {
+                    refreshRowAvailability(tr);
+                });
+                tr.querySelector('.remove-trf-row-btn').addEventListener('click', function () {
+                    if (tbody.querySelectorAll('.transfer-item-row').length <= 1) {
+                        alert('A transfer order must have at least one product line.');
+                        return;
+                    }
+                    tr.remove();
+                    reindex();
+                });
+                refreshRowAvailability(tr);
+            }
+
+            fromSelect.addEventListener('change', refreshAllRows);
+            tbody.querySelectorAll('.transfer-item-row').forEach(wireRow);
+
+            addBtn.addEventListener('click', function () {
+                tbody.appendChild(template.content.cloneNode(true));
+                reindex();
+                wireRow(tbody.lastElementChild);
+            });
+
+            form.addEventListener('submit', reindex);
+        })();
+    </script>
+}

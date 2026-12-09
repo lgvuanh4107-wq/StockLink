@@ -1,0 +1,423 @@
+@model TransferDetailsViewModel
+@{
+    var o = Model.Order;
+    ViewData["Title"] = $"Transfer {o.Code}";
+    var orderedItems = o.Items.OrderBy(i => i.Id).ToList();
+
+    string StatusBadge(TransferOrderStatus s) => s switch
+    {
+        TransferOrderStatus.Draft => "bg-secondary",
+        TransferOrderStatus.PendingApproval => "bg-warning text-dark",
+        TransferOrderStatus.Approved => "bg-primary",
+        TransferOrderStatus.InTransit => "bg-info text-dark",
+        TransferOrderStatus.Received => "bg-success",
+        TransferOrderStatus.ReceivedWithDiscrepancy => "bg-warning text-dark border border-danger",
+        TransferOrderStatus.Rejected => "bg-danger",
+        TransferOrderStatus.Cancelled => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(TransferOrderStatus s) => s switch
+    {
+        TransferOrderStatus.PendingApproval => "Pending Approval",
+        TransferOrderStatus.InTransit => "In Transit",
+        TransferOrderStatus.ReceivedWithDiscrepancy => "Received with Discrepancy",
+        _ => s.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="sl-title mb-0">
+            Transfer @o.Code
+            @if (o.IsUrgent)
+            {
+                <span class="badge bg-danger fs-6 align-middle ms-1">URGENT</span>
+            }
+            <span class="badge @StatusBadge(o.Status) fs-6 align-middle ms-1">@StatusLabel(o.Status)</span>
+        </h2>
+        <small class="text-muted">
+            Route: <strong>@o.FromFacility?.Code (@o.FromFacility?.Name)</strong>
+            &rarr;
+            <strong>@o.ToFacility?.Code (@o.ToFacility?.Name)</strong>
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        @if (Model.CanSubmit)
+        {
+            <form asp-action="Submit" asp-route-id="@o.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Submit transfer order @o.Code for Supply Chain Manager approval?');">
+                <button type="submit" class="btn btn-primary">Submit for Approval</button>
+            </form>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to Transfers</a>
+    </div>
+</div>
+
+@if (o.IsUrgent && o.Status != TransferOrderStatus.Received && o.Status != TransferOrderStatus.ReceivedWithDiscrepancy && o.Status != TransferOrderStatus.Cancelled && o.Status != TransferOrderStatus.Rejected)
+{
+    <div class="alert alert-danger border-start border-4 border-danger">
+        <strong>URGENT PRIORITY TRANSFER:</strong> Expedite picking, dispatch, and receiving to prevent critical stockout at <strong>@o.ToFacility?.Name</strong>.
+    </div>
+}
+
+<!-- Order Header Card -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card sl-card h-100">
+            <div class="card-body">
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Route</div>
+                    <div class="col-sm-8">
+                        <span class="font-monospace fw-bold text-primary">@o.FromFacility?.Code</span> (@o.FromFacility?.Province)
+                        &rarr;
+                        <span class="font-monospace fw-bold text-success">@o.ToFacility?.Code</span> (@o.ToFacility?.Province)
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Reason</div>
+                    <div class="col-sm-8">@(o.Reason ?? "-")</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Carrier / Vehicle Plate</div>
+                    <div class="col-sm-8">
+                        @(o.CarrierName ?? "-")
+                        @if (!string.IsNullOrEmpty(o.VehiclePlate))
+                        {
+                            <span class="badge bg-light text-dark border font-monospace ms-1">@o.VehiclePlate</span>
+                        }
+                    </div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Created By / At (VN)</div>
+                    <div class="col-sm-8">@o.CreatedBy?.FullName <span class="text-muted font-monospace">(@o.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span></div>
+                </div>
+                @if (o.ApprovedBy != null && o.ApprovedAt.HasValue)
+                {
+                    <div class="row mb-2">
+                        <div class="col-sm-4 text-muted">@(o.Status == TransferOrderStatus.Rejected ? "Rejected By / At (VN)" : "Approved By / At (VN)")</div>
+                        <div class="col-sm-8">@o.ApprovedBy.FullName <span class="text-muted font-monospace">(@o.ApprovedAt.Value.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span></div>
+                    </div>
+                }
+                @if (o.ShippedBy != null && o.ShippedAt.HasValue)
+                {
+                    <div class="row mb-2">
+                        <div class="col-sm-4 text-muted">Shipped By / At (VN)</div>
+                        <div class="col-sm-8">@o.ShippedBy.FullName <span class="text-muted font-monospace">(@o.ShippedAt.Value.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span></div>
+                    </div>
+                }
+                @if (o.ReceivedBy != null && o.ReceivedAt.HasValue)
+                {
+                    <div class="row">
+                        <div class="col-sm-4 text-muted">Received By / At (VN)</div>
+                        <div class="col-sm-8">@o.ReceivedBy.FullName <span class="text-muted font-monospace">(@o.ReceivedAt.Value.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span></div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat mb-3">
+            <div class="card-body">
+                <div class="text-muted small">Total Requested Units</div>
+                <div class="num">@orderedItems.Sum(i => i.RequestedQuantity).ToString("N0")</div>
+            </div>
+        </div>
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted small">Shipped / Received Units</div>
+                <div class="fs-3 fw-bold text-primary">
+                    @(orderedItems.Any(i => i.ShippedQuantity.HasValue) ? orderedItems.Sum(i => i.ShippedQuantity ?? 0).ToString("N0") : "-")
+                    /
+                    @(orderedItems.Any(i => i.ReceivedQuantity.HasValue) ? orderedItems.Sum(i => i.ReceivedQuantity ?? 0).ToString("N0") : "-")
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 1. Supply Chain Manager Approve / Reject Panel -->
+@if (Model.CanApproveOrReject)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-7">
+            <div class="card sl-card border-start border-4 border-success h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-success mb-2">Approve &amp; Reserve Stock (FEFO)</h5>
+                    <p class="small text-muted mb-3">
+                        Approving automatically allocates non-expired batches at <strong>@o.FromFacility?.Code</strong> in FEFO order and increments <code>QuantityReserved</code>.
+                    </p>
+                    <form asp-action="Approve" asp-route-id="@o.Id" method="post"
+                          onsubmit="return confirm('Approve transfer @o.Code and reserve FEFO stock lots at @o.FromFacility?.Code?');">
+                        <div class="mb-2">
+                            <input type="text" name="approvalNote" class="form-control form-control-sm" placeholder="Optional approval note..." />
+                        </div>
+                        <button type="submit" class="btn btn-success">Approve &amp; Reserve FEFO Lots</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5">
+            <div class="card sl-card border-start border-4 border-danger h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-danger mb-2">Reject Transfer Order</h5>
+                    <form asp-action="Reject" asp-route-id="@o.Id" method="post"
+                          onsubmit="return confirm('Reject transfer order @o.Code?');">
+                        <div class="mb-2">
+                            <input type="text" name="rejectionReason" class="form-control form-control-sm" placeholder="Rejection reason (required)..." required />
+                        </div>
+                        <button type="submit" class="btn btn-outline-danger">Reject</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- 2. Outbound Shipment Form (FromFacility Staff / Manager when Approved) -->
+@if (Model.CanShip)
+{
+    <div class="card sl-card border-start border-4 border-primary mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 fw-bold text-primary">Confirm Outbound Shipment (@o.FromFacility?.Code &rarr; @o.ToFacility?.Code)</h5>
+        </div>
+        <form asp-action="Ship" method="post" onsubmit="return confirm('Confirm dispatch of transfer @o.Code? Reserved stock will be released and shipped quantities deducted.');">
+            <input type="hidden" name="OrderId" value="@o.Id" />
+            <div class="card-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Carrier / Driver Name</label>
+                        <input type="text" name="CarrierName" class="form-control form-control-sm" placeholder="e.g., GreenMart Cold-Chain Fleet / Nguyen Van A" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Vehicle Plate</label>
+                        <input type="text" name="VehiclePlate" class="form-control form-control-sm font-monospace" placeholder="e.g., 29C-881.25" required />
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Allocated Batch (FEFO)</th>
+                                <th>Expiry Date</th>
+                                <th class="text-end">Reserved Qty</th>
+                                <th style="width: 160px;">Actual Shipped Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < orderedItems.Count; i++)
+                            {
+                                var item = orderedItems[i];
+                                <tr>
+                                    <td><strong>@item.Product?.Code</strong> &mdash; @item.Product?.Name</td>
+                                    <td class="font-monospace fw-semibold">@item.Batch?.BatchNumber</td>
+                                    <td class="font-monospace small">@item.Batch?.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                                    <td class="text-end fw-semibold">@item.RequestedQuantity.ToString("N0")</td>
+                                    <td>
+                                        <input type="hidden" name="Items[@i].ItemId" value="@item.Id" />
+                                        <input type="number" name="Items[@i].ShippedQuantity" value="@item.RequestedQuantity"
+                                               min="0" max="@item.RequestedQuantity" class="form-control form-control-sm" required />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-white py-3 text-end">
+                <button type="submit" class="btn btn-primary">Confirm Outbound Shipment (Mark In Transit)</button>
+            </div>
+        </form>
+    </div>
+}
+
+<!-- 3. Inbound Receiving Form (ToFacility Staff / Manager when InTransit) -->
+@if (Model.CanReceive)
+{
+    <div class="card sl-card border-start border-4 border-success mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 fw-bold text-success">Confirm Inbound Receipt at @o.ToFacility?.Code</h5>
+            <small class="text-muted">If received quantity is less than shipped quantity, enter a discrepancy reason (shortage will be logged as TransitLoss).</small>
+        </div>
+        <form asp-action="Receive" method="post" onsubmit="return confirm('Confirm receipt of transfer @o.Code and add received quantities to @o.ToFacility?.Code stock?');">
+            <input type="hidden" name="OrderId" value="@o.Id" />
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Product</th>
+                                <th>Batch Number</th>
+                                <th>Expiry Date</th>
+                                <th class="text-end">Shipped Qty</th>
+                                <th style="width: 150px;">Received Qty</th>
+                                <th class="pe-3" style="width: 280px;">Discrepancy Reason (if short)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < orderedItems.Count; i++)
+                            {
+                                var item = orderedItems[i];
+                                var shipped = item.ShippedQuantity ?? 0;
+                                <tr class="receive-row">
+                                    <td class="ps-3"><strong>@item.Product?.Code</strong> &mdash; @item.Product?.Name</td>
+                                    <td class="font-monospace fw-semibold">@item.Batch?.BatchNumber</td>
+                                    <td class="font-monospace small">@item.Batch?.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                                    <td class="text-end fw-semibold">@shipped.ToString("N0")</td>
+                                    <td>
+                                        <input type="hidden" name="Items[@i].ItemId" value="@item.Id" />
+                                        <input type="number" name="Items[@i].ReceivedQuantity" value="@shipped"
+                                               min="0" max="@shipped" data-shipped="@shipped"
+                                               class="form-control form-control-sm recv-qty-input" required />
+                                    </td>
+                                    <td class="pe-3">
+                                        <input type="text" name="Items[@i].DiscrepancyReason"
+                                               class="form-control form-control-sm recv-reason-input"
+                                               placeholder="Required only if Received < Shipped..." maxlength="300" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-white py-3 text-end">
+                <button type="submit" class="btn btn-success">Confirm Inbound Receipt</button>
+            </div>
+        </form>
+    </div>
+}
+
+<!-- 4. Cancel Transfer Bar -->
+@if (Model.CanCancel)
+{
+    <div class="card sl-card mb-4">
+        <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small text-muted">
+                @(o.Status == TransferOrderStatus.Approved
+                    ? "Cancelling this Approved transfer will release all reserved stock lots at the origin facility."
+                    : "You may cancel this transfer order before it is shipped.")
+            </span>
+            <form asp-action="Cancel" asp-route-id="@o.Id" method="post" class="d-flex gap-2 align-items-center"
+                  onsubmit="return confirm('Cancel transfer order @o.Code?');">
+                <input type="text" name="cancelReason" class="form-control form-control-sm" placeholder="Cancellation reason..." style="width: 240px;" />
+                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Cancel Order</button>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- Transfer Line Items Table -->
+<h5 class="sl-title">Transfer Line Items</h5>
+<div class="card sl-card mb-4">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Product</th>
+                        <th>Allocated Batch</th>
+                        <th>Expiry Date</th>
+                        <th class="text-end">Requested</th>
+                        <th class="text-end">Shipped</th>
+                        <th class="text-end">Received</th>
+                        <th class="pe-3">Discrepancy Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in orderedItems)
+                    {
+                        var isShort = item.ShippedQuantity.HasValue && item.ReceivedQuantity.HasValue && item.ReceivedQuantity.Value < item.ShippedQuantity.Value;
+                        <tr class="@(isShort ? "table-warning" : "")">
+                            <td class="ps-3">
+                                <span class="font-monospace small fw-semibold text-primary">@item.Product?.Code</span>
+                                <div><strong>@item.Product?.Name</strong> <span class="text-muted small">(@item.Product?.Unit)</span></div>
+                            </td>
+                            <td class="font-monospace fw-semibold">
+                                @(item.Batch != null ? item.Batch.BatchNumber : "Pending FEFO Allocation")
+                            </td>
+                            <td class="font-monospace small">
+                                @(item.Batch != null ? item.Batch.ExpiryDate.ToString("yyyy-MM-dd") : "-")
+                            </td>
+                            <td class="text-end fw-semibold">@item.RequestedQuantity.ToString("N0")</td>
+                            <td class="text-end">@(item.ShippedQuantity.HasValue ? item.ShippedQuantity.Value.ToString("N0") : "-")</td>
+                            <td class="text-end @(isShort ? "text-danger fw-bold" : "fw-semibold")">
+                                @(item.ReceivedQuantity.HasValue ? item.ReceivedQuantity.Value.ToString("N0") : "-")
+                            </td>
+                            <td class="pe-3 small @(isShort ? "text-danger fw-semibold" : "text-muted")">
+                                @(item.DiscrepancyReason ?? "-")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Document Status History -->
+<h5 class="sl-title">Document Status History</h5>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Date / Time (VN)</th>
+                        <th>Transition</th>
+                        <th>Changed By</th>
+                        <th class="pe-3">Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.StatusLogs)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace small">@log.ChangedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <span class="badge bg-light text-dark border">@log.FromStatus</span>
+                                &rarr;
+                                <span class="badge bg-primary">@log.ToStatus</span>
+                            </td>
+                            <td>@(log.ChangedBy?.FullName ?? "-")</td>
+                            <td class="pe-3 text-muted">@(log.Note ?? "-")</td>
+                        </tr>
+                    }
+                    @if (!Model.StatusLogs.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-muted text-center py-3">No status transitions recorded.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (Model.CanReceive)
+{
+    @section Scripts {
+        <script>
+            (function () {
+                document.querySelectorAll('.receive-row').forEach(tr => {
+                    const qtyInput = tr.querySelector('.recv-qty-input');
+                    const reasonInput = tr.querySelector('.recv-reason-input');
+                    const shipped = parseInt(qtyInput.dataset.shipped || '0', 10);
+
+                    function sync() {
+                        const recv = parseInt(qtyInput.value || '0', 10);
+                        const isShort = !isNaN(recv) && recv < shipped;
+                        reasonInput.required = isShort;
+                        tr.classList.toggle('table-warning', isShort);
+                    }
+
+                    qtyInput.addEventListener('input', sync);
+                    sync();
+                });
+            })();
+        </script>
+    }
+}

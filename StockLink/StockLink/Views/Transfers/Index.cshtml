@@ -1,0 +1,171 @@
+@model TransfersIndexViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Transfer Orders";
+
+    string StatusBadge(TransferOrderStatus s) => s switch
+    {
+        TransferOrderStatus.Draft => "bg-secondary",
+        TransferOrderStatus.PendingApproval => "bg-warning text-dark",
+        TransferOrderStatus.Approved => "bg-primary",
+        TransferOrderStatus.InTransit => "bg-info text-dark",
+        TransferOrderStatus.Received => "bg-success",
+        TransferOrderStatus.ReceivedWithDiscrepancy => "bg-warning text-dark border border-danger",
+        TransferOrderStatus.Rejected => "bg-danger",
+        TransferOrderStatus.Cancelled => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(TransferOrderStatus s) => s switch
+    {
+        TransferOrderStatus.PendingApproval => "Pending Approval",
+        TransferOrderStatus.InTransit => "In Transit",
+        TransferOrderStatus.ReceivedWithDiscrepancy => "Received w/ Discrepancy",
+        _ => s.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Inter-Facility Transfer Orders</h2>
+        <small class="text-muted">
+            FEFO lot reservation on approval, outbound dispatch, and inbound receipt with transit-loss tracking
+        </small>
+    </div>
+    @if (Model.CanCreate)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ New Transfer Order</a>
+    }
+</div>
+
+<!-- Filter Bar -->
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            @if (CurrentUser.IsChainWideRole)
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Facility (Origin or Dest)</label>
+                    <select name="facilityId" asp-items="ViewBag.Facilities" class="form-select form-select-sm">
+                        <option value="">All Facilities</option>
+                    </select>
+                </div>
+            }
+            else
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Assigned Facility</label>
+                    <input type="text" class="form-control form-control-sm bg-light" value="@CurrentUser.FacilityName" readonly />
+                </div>
+            }
+
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All Statuses</option>
+                    <option value="@TransferOrderStatus.Draft" selected="@(Model.SelectedStatus == TransferOrderStatus.Draft)">Draft</option>
+                    <option value="@TransferOrderStatus.PendingApproval" selected="@(Model.SelectedStatus == TransferOrderStatus.PendingApproval)">Pending Approval</option>
+                    <option value="@TransferOrderStatus.Approved" selected="@(Model.SelectedStatus == TransferOrderStatus.Approved)">Approved (Reserved)</option>
+                    <option value="@TransferOrderStatus.InTransit" selected="@(Model.SelectedStatus == TransferOrderStatus.InTransit)">In Transit</option>
+                    <option value="@TransferOrderStatus.Received" selected="@(Model.SelectedStatus == TransferOrderStatus.Received)">Received</option>
+                    <option value="@TransferOrderStatus.ReceivedWithDiscrepancy" selected="@(Model.SelectedStatus == TransferOrderStatus.ReceivedWithDiscrepancy)">Received w/ Discrepancy</option>
+                    <option value="@TransferOrderStatus.Rejected" selected="@(Model.SelectedStatus == TransferOrderStatus.Rejected)">Rejected</option>
+                    <option value="@TransferOrderStatus.Cancelled" selected="@(Model.SelectedStatus == TransferOrderStatus.Cancelled)">Cancelled</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Priority</label>
+                <select name="isUrgent" class="form-select form-select-sm">
+                    <option value="">All Priorities</option>
+                    <option value="true" selected="@(Model.SelectedIsUrgent == true)">Urgent Only</option>
+                    <option value="false" selected="@(Model.SelectedIsUrgent == false)">Standard Only</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Order Code</label>
+                <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="TRF-..." />
+            </div>
+
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Transfers Table -->
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Order Code</th>
+                        <th>Route (From &rarr; To)</th>
+                        <th class="text-center">Lines / Units</th>
+                        <th>Status</th>
+                        <th>Carrier / Vehicle</th>
+                        <th>Created By / Date (VN)</th>
+                        <th class="text-end pe-3">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.Orders)
+                    {
+                        <tr>
+                            <td class="ps-3">
+                                <span class="font-monospace fw-bold">@o.Code</span>
+                                @if (o.IsUrgent)
+                                {
+                                    <span class="badge bg-danger ms-1">URGENT</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="font-monospace fw-semibold text-primary">@o.FromFacilityCode</span>
+                                <span class="mx-1">&rarr;</span>
+                                <span class="font-monospace fw-semibold text-success">@o.ToFacilityCode</span>
+                                <div class="small text-muted">@o.FromFacilityName &rarr; @o.ToFacilityName</div>
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <span class="badge bg-light text-dark border">@o.ItemCount line(s)</span>
+                                <div class="small fw-semibold">@o.TotalRequestedQty.ToString("N0") units</div>
+                            </td>
+                            <td>
+                                <span class="badge @StatusBadge(o.Status)">@StatusLabel(o.Status)</span>
+                            </td>
+                            <td class="small">
+                                @if (!string.IsNullOrEmpty(o.CarrierName) || !string.IsNullOrEmpty(o.VehiclePlate))
+                                {
+                                    <div>@(o.CarrierName ?? "-")</div>
+                                    <div class="font-monospace text-muted">@(o.VehiclePlate ?? "-")</div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td class="small">
+                                <div>@o.CreatedByName</div>
+                                <div class="text-muted font-monospace">@o.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</div>
+                            </td>
+                            <td class="text-end pe-3">
+                                <a asp-action="Details" asp-route-id="@o.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Orders.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-muted text-center py-4">
+                                No transfer orders match the current filter.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
