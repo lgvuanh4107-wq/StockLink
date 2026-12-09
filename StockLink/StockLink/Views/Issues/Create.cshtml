@@ -1,0 +1,286 @@
+@model IssueCreateViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    var isDisposal = Model.IssueType == IssueType.Disposal;
+    ViewData["Title"] = isDisposal ? "New Goods Disposal" : "New Return to Supplier";
+    var lotOptions = ViewData["LotOptions"] as List<IssueLotOptionViewModel> ?? new List<IssueLotOptionViewModel>();
+    var canReturnToSupplier = (bool)(ViewData["CanReturnToSupplier"] ?? false);
+    var threshold = (decimal)(ViewData["DisposalThreshold"] ?? 5000000m);
+
+    string ExpiryTag(IssueLotOptionViewModel o) => o.ExpiryStatus switch
+    {
+        LotExpiryStatus.Expired => $"EXPIRED ({Math.Abs(o.RemainingDays)}d ago)",
+        LotExpiryStatus.NearExpiry => $"NEAR EXPIRY ({o.RemainingDays}d left)",
+        _ => $"Valid ({o.RemainingDays}d left)"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="sl-title mb-0">@(isDisposal ? "Create Goods Disposal" : "Create Return to Supplier")</h2>
+        <small class="text-muted">
+            Facility: <strong>@CurrentUser.FacilityName</strong>
+            @if (isDisposal)
+            {
+                <span>&bull; Expired and damaged lots eligible &bull; SCM approval threshold: &gt; @threshold.ToString("N0") VND</span>
+            }
+            else
+            {
+                <span>&bull; Non-expired Distribution Center lots only &bull; Requires DC Facility Manager approval</span>
+            }
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        @if (canReturnToSupplier)
+        {
+            <div class="btn-group btn-group-sm">
+                <a asp-action="Create" asp-route-issueType="@IssueType.Disposal"
+                   class="btn @(isDisposal ? "btn-danger" : "btn-outline-danger")">Disposal</a>
+                <a asp-action="Create" asp-route-issueType="@IssueType.ReturnToSupplier"
+                   class="btn @(!isDisposal ? "btn-warning text-dark" : "btn-outline-secondary")">Return to Supplier</a>
+            </div>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to Issues</a>
+    </div>
+</div>
+
+<form id="issueCreateForm" asp-action="Create" method="post">
+    <input type="hidden" asp-for="IssueType" />
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+    <!-- Header Card -->
+    <div class="card sl-card mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 fw-bold text-primary">1. Issue Header</h5>
+        </div>
+        <div class="card-body">
+            <label asp-for="Reason" class="form-label fw-semibold">
+                @(isDisposal ? "Disposal Reason (Mandatory)" : "Return to Supplier Reason (Mandatory)")
+            </label>
+            <input asp-for="Reason" class="form-control" placeholder="@(isDisposal ? "e.g., Expired dairy products write-off / water-damaged packaging..." : "e.g., Defective outer packaging returned to supplier under RMA...")" required />
+            <span asp-validation-for="Reason" class="text-danger"></span>
+        </div>
+    </div>
+
+    <!-- Lot Selection Table -->
+    <div class="card sl-card mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-primary">2. Select Specific Stock Lots</h5>
+            <button type="button" id="addLotRowBtn" class="btn btn-sm btn-outline-primary">+ Add Lot Row</button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th style="min-width: 310px;">Stock Lot (Product | Batch | Expiry | Available)</th>
+                            <th style="min-width: 135px;">Expiry Status</th>
+                            <th style="min-width: 110px;">Available</th>
+                            <th style="min-width: 110px;">Issue Qty</th>
+                            <th style="min-width: 140px;">Line Value (VND)</th>
+                            <th style="min-width: 170px;">Line Note</th>
+                            <th class="text-center" style="width: 55px;">Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lotItemsBody">
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var line = Model.Items[i];
+                            <tr class="issue-lot-row">
+                                <td>
+                                    <select name="Items[@i].StockLotId" class="form-select form-select-sm lot-select" required>
+                                        <option value="">-- Select Stock Lot --</option>
+                                        @foreach (var o in lotOptions)
+                                        {
+                                            <option value="@o.StockLotId"
+                                                    selected="@(line.StockLotId == o.StockLotId)"
+                                                    data-avail="@o.AvailableQuantity"
+                                                    data-cost="@o.UnitCost.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-unit="@o.Unit"
+                                                    data-expstatus="@o.ExpiryStatus"
+                                                    data-exptext="@ExpiryTag(o)">
+                                                [@o.ProductCode] @o.ProductName | @o.BatchNumber | Exp @o.ExpiryDate.ToString("yyyy-MM-dd") (@ExpiryTag(o)) | Avail: @o.AvailableQuantity
+                                            </option>
+                                        }
+                                    </select>
+                                </td>
+                                <td class="lot-exp-cell small text-muted">-</td>
+                                <td class="lot-avail-cell small text-muted">-</td>
+                                <td>
+                                    <input type="number" name="Items[@i].Quantity" value="@line.Quantity" min="1" class="form-control form-control-sm lot-qty-input" required />
+                                </td>
+                                <td class="lot-value-cell text-end fw-semibold small">0 VND</td>
+                                <td>
+                                    <input type="text" name="Items[@i].Note" value="@line.Note" class="form-control form-control-sm lot-note-input" placeholder="Optional note..." maxlength="300" />
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-lot-row-btn" title="Remove">&times;</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <div class="fw-bold">
+                    Total Issue Value: <span id="issueGrandTotal" class="text-primary">0</span> VND
+                </div>
+                <div id="approvalRouteHint" class="small text-muted"></div>
+            </div>
+            <div class="d-flex gap-2">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" name="submitAction" value="Draft" class="btn btn-outline-primary">Save as Draft</button>
+                <button type="submit" name="submitAction" value="Submit" class="btn btn-primary">Save &amp; Submit for Approval</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<template id="lotRowTemplate">
+    <tr class="issue-lot-row">
+        <td>
+            <select class="form-select form-select-sm lot-select" required>
+                <option value="">-- Select Stock Lot --</option>
+                @foreach (var o in lotOptions)
+                {
+                    <option value="@o.StockLotId"
+                            data-avail="@o.AvailableQuantity"
+                            data-cost="@o.UnitCost.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                            data-unit="@o.Unit"
+                            data-expstatus="@o.ExpiryStatus"
+                            data-exptext="@ExpiryTag(o)">
+                        [@o.ProductCode] @o.ProductName | @o.BatchNumber | Exp @o.ExpiryDate.ToString("yyyy-MM-dd") (@ExpiryTag(o)) | Avail: @o.AvailableQuantity
+                    </option>
+                }
+            </select>
+        </td>
+        <td class="lot-exp-cell small text-muted">-</td>
+        <td class="lot-avail-cell small text-muted">-</td>
+        <td>
+            <input type="number" value="1" min="1" class="form-control form-control-sm lot-qty-input" required />
+        </td>
+        <td class="lot-value-cell text-end fw-semibold small">0 VND</td>
+        <td>
+            <input type="text" class="form-control form-control-sm lot-note-input" placeholder="Optional note..." maxlength="300" />
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-lot-row-btn" title="Remove">&times;</button>
+        </td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const isDisposal = @(isDisposal ? "true" : "false");
+            const isCreatorFacilityMgr = @(CurrentUser.IsFacilityManager ? "true" : "false");
+            const threshold = @threshold.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+            const tbody = document.getElementById('lotItemsBody');
+            const addBtn = document.getElementById('addLotRowBtn');
+            const template = document.getElementById('lotRowTemplate');
+            const totalEl = document.getElementById('issueGrandTotal');
+            const hintEl = document.getElementById('approvalRouteHint');
+            const form = document.getElementById('issueCreateForm');
+
+            function reindex() {
+                tbody.querySelectorAll('.issue-lot-row').forEach((tr, idx) => {
+                    tr.querySelector('.lot-select').name = `Items[${idx}].StockLotId`;
+                    tr.querySelector('.lot-qty-input').name = `Items[${idx}].Quantity`;
+                    tr.querySelector('.lot-note-input').name = `Items[${idx}].Note`;
+                });
+            }
+
+            function updateTotals() {
+                let grand = 0;
+                tbody.querySelectorAll('.issue-lot-row').forEach(tr => {
+                    const sel = tr.querySelector('.lot-select');
+                    const qtyInput = tr.querySelector('.lot-qty-input');
+                    const valCell = tr.querySelector('.lot-value-cell');
+                    const opt = sel.options[sel.selectedIndex];
+
+                    const qty = parseFloat(qtyInput.value) || 0;
+                    const cost = (opt && opt.dataset.cost) ? parseFloat(opt.dataset.cost) : 0;
+                    const lineVal = qty * cost;
+                    grand += lineVal;
+                    valCell.textContent = Math.round(lineVal).toLocaleString('en-US') + ' VND';
+                });
+
+                totalEl.textContent = Math.round(grand).toLocaleString('en-US');
+
+                if (!isDisposal) {
+                    hintEl.innerHTML = '<span class="badge bg-info text-dark">Approver: DC Facility Manager</span>';
+                } else if (grand > threshold) {
+                    hintEl.innerHTML = `<span class="badge bg-danger">Requires Supply Chain Manager Approval (&gt; ${Math.round(threshold).toLocaleString('en-US')} VND)</span>`;
+                } else if (isCreatorFacilityMgr) {
+                    hintEl.innerHTML = '<span class="badge bg-dark">Requires Supply Chain Manager Approval (Created by Facility Manager)</span>';
+                } else {
+                    hintEl.innerHTML = `<span class="badge bg-success">Approver: Facility Manager (&le; ${Math.round(threshold).toLocaleString('en-US')} VND)</span>`;
+                }
+            }
+
+            function refreshRowInfo(tr) {
+                const sel = tr.querySelector('.lot-select');
+                const expCell = tr.querySelector('.lot-exp-cell');
+                const availCell = tr.querySelector('.lot-avail-cell');
+                const qtyInput = tr.querySelector('.lot-qty-input');
+                const opt = sel.options[sel.selectedIndex];
+
+                if (!opt || !opt.value) {
+                    expCell.textContent = '-';
+                    availCell.textContent = '-';
+                    qtyInput.removeAttribute('max');
+                    updateTotals();
+                    return;
+                }
+
+                const status = opt.dataset.expstatus;
+                const expText = opt.dataset.exptext || '';
+                const avail = parseInt(opt.dataset.avail || '0', 10);
+                const unit = opt.dataset.unit || '';
+
+                const badgeCls = status === 'Expired' ? 'bg-danger' :
+                    status === 'NearExpiry' ? 'bg-warning text-dark' : 'bg-success';
+                expCell.innerHTML = `<span class="badge ${badgeCls}">${expText}</span>`;
+                availCell.innerHTML = `<strong>${avail.toLocaleString('en-US')}</strong> ${unit}`;
+                qtyInput.max = String(avail);
+
+                updateTotals();
+            }
+
+            function wireRow(tr) {
+                const sel = tr.querySelector('.lot-select');
+                const qtyInput = tr.querySelector('.lot-qty-input');
+                const removeBtn = tr.querySelector('.remove-lot-row-btn');
+
+                sel.addEventListener('change', function () { refreshRowInfo(tr); });
+                qtyInput.addEventListener('input', updateTotals);
+                removeBtn.addEventListener('click', function () {
+                    if (tbody.querySelectorAll('.issue-lot-row').length <= 1) {
+                        alert('At least one stock lot row is required.');
+                        return;
+                    }
+                    tr.remove();
+                    reindex();
+                    updateTotals();
+                });
+
+                refreshRowInfo(tr);
+            }
+
+            tbody.querySelectorAll('.issue-lot-row').forEach(wireRow);
+            updateTotals();
+
+            addBtn.addEventListener('click', function () {
+                tbody.appendChild(template.content.cloneNode(true));
+                reindex();
+                wireRow(tbody.lastElementChild);
+            });
+
+            form.addEventListener('submit', reindex);
+        })();
+    </script>
+}

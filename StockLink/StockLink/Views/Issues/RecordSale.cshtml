@@ -1,0 +1,176 @@
+@model RecordSaleViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Record End-of-Day Sales";
+    var products = ViewData["Products"] as List<SaleProductOptionViewModel> ?? new List<SaleProductOptionViewModel>();
+    var todayStr = ViewData["Today"] as string ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).ToString("yyyy-MM-dd");
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Record End-of-Day Supermarket Sales</h2>
+        <small class="text-muted">
+            Supermarket: <strong>@CurrentUser.FacilityName</strong> &bull; Reference Date: <strong>@todayStr</strong>
+        </small>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to Issues</a>
+</div>
+
+<div class="alert alert-light border small mb-3">
+    <strong>Automatic FEFO Deduction:</strong> Enter total sold quantities by product. Upon submission, StockLink automatically deducts from non-expired stock lots in <strong>First-Expired, First-Out (FEFO)</strong> sequence and posts completed Stock Card movements immediately.
+</div>
+
+<form id="saleForm" asp-action="RecordSale" method="post">
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+    <div class="card sl-card mb-4">
+        <div class="card-body">
+            <label asp-for="Reason" class="form-label fw-semibold">POS Summary Reference / Note</label>
+            <input asp-for="Reason" class="form-control" placeholder="e.g., End-of-day POS sales summary" />
+            <span asp-validation-for="Reason" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="card sl-card">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-primary">Sold Products</h5>
+            <button type="button" id="addSaleRowBtn" class="btn btn-sm btn-outline-primary">+ Add Product Row</button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 55%;">Product (Non-Expired Available Stock)</th>
+                            <th style="width: 20%;">Available Stock</th>
+                            <th style="width: 18%;">Sold Quantity</th>
+                            <th class="text-center" style="width: 7%;">Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="saleItemsBody">
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var line = Model.Items[i];
+                            <tr class="sale-item-row">
+                                <td>
+                                    <select name="Items[@i].ProductId" class="form-select form-select-sm sale-product-select" required>
+                                        <option value="">-- Select Product --</option>
+                                        @foreach (var p in products)
+                                        {
+                                            <option value="@p.ProductId"
+                                                    selected="@(line.ProductId == p.ProductId)"
+                                                    data-avail="@p.AvailableQuantity"
+                                                    data-unit="@p.Unit">
+                                                @p.Code — @p.Name (@p.Unit) [Available: @p.AvailableQuantity]
+                                            </option>
+                                        }
+                                    </select>
+                                </td>
+                                <td class="avail-cell small text-muted">Select product</td>
+                                <td>
+                                    <input type="number" name="Items[@i].Quantity" value="@line.Quantity" min="1" class="form-control form-control-sm sale-qty-input" required />
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-sale-row-btn" title="Remove">&times;</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3 d-flex justify-content-end gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">Record Sales &amp; Deduct Stock (FEFO)</button>
+        </div>
+    </div>
+</form>
+
+<template id="saleRowTemplate">
+    <tr class="sale-item-row">
+        <td>
+            <select class="form-select form-select-sm sale-product-select" required>
+                <option value="">-- Select Product --</option>
+                @foreach (var p in products)
+                {
+                    <option value="@p.ProductId"
+                            data-avail="@p.AvailableQuantity"
+                            data-unit="@p.Unit">
+                        @p.Code — @p.Name (@p.Unit) [Available: @p.AvailableQuantity]
+                    </option>
+                }
+            </select>
+        </td>
+        <td class="avail-cell small text-muted">Select product</td>
+        <td>
+            <input type="number" value="1" min="1" class="form-control form-control-sm sale-qty-input" required />
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-sale-row-btn" title="Remove">&times;</button>
+        </td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const tbody = document.getElementById('saleItemsBody');
+            const addBtn = document.getElementById('addSaleRowBtn');
+            const template = document.getElementById('saleRowTemplate');
+            const form = document.getElementById('saleForm');
+
+            function reindex() {
+                tbody.querySelectorAll('.sale-item-row').forEach((tr, idx) => {
+                    tr.querySelector('.sale-product-select').name = `Items[${idx}].ProductId`;
+                    tr.querySelector('.sale-qty-input').name = `Items[${idx}].Quantity`;
+                });
+            }
+
+            function updateAvail(tr) {
+                const sel = tr.querySelector('.sale-product-select');
+                const qtyInput = tr.querySelector('.sale-qty-input');
+                const cell = tr.querySelector('.avail-cell');
+                const opt = sel.options[sel.selectedIndex];
+
+                if (!opt || !opt.value) {
+                    cell.innerHTML = '<span class="text-muted">Select product</span>';
+                    qtyInput.removeAttribute('max');
+                    return;
+                }
+
+                const avail = parseInt(opt.dataset.avail || '0', 10);
+                const unit = opt.dataset.unit || '';
+                qtyInput.max = String(avail);
+                cell.innerHTML = `<span class="badge bg-success">${avail.toLocaleString('en-US')} ${unit}</span>`;
+            }
+
+            function wireRow(tr) {
+                const sel = tr.querySelector('.sale-product-select');
+                const removeBtn = tr.querySelector('.remove-sale-row-btn');
+
+                sel.addEventListener('change', function () { updateAvail(tr); });
+                removeBtn.addEventListener('click', function () {
+                    if (tbody.querySelectorAll('.sale-item-row').length <= 1) {
+                        alert('At least one product row is required.');
+                        return;
+                    }
+                    tr.remove();
+                    reindex();
+                });
+
+                updateAvail(tr);
+            }
+
+            tbody.querySelectorAll('.sale-item-row').forEach(wireRow);
+
+            addBtn.addEventListener('click', function () {
+                tbody.appendChild(template.content.cloneNode(true));
+                reindex();
+                wireRow(tbody.lastElementChild);
+            });
+
+            form.addEventListener('submit', reindex);
+        })();
+    </script>
+}

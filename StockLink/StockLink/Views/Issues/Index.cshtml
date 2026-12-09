@@ -1,0 +1,178 @@
+@model IssuesIndexViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Stock Issues";
+
+    string IssueTypeBadge(IssueType t) => t switch
+    {
+        IssueType.DailySale => "bg-primary",
+        IssueType.Disposal => "bg-danger",
+        IssueType.ReturnToSupplier => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
+    string IssueTypeLabel(IssueType t) => t switch
+    {
+        IssueType.DailySale => "Daily Sale",
+        IssueType.Disposal => "Disposal",
+        IssueType.ReturnToSupplier => "Return to Supplier",
+        _ => t.ToString()
+    };
+
+    string StatusBadge(DocumentStatus s) => s switch
+    {
+        DocumentStatus.Completed => "bg-success",
+        DocumentStatus.PendingApproval => "bg-warning text-dark",
+        DocumentStatus.Rejected => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(DocumentStatus s) => s switch
+    {
+        DocumentStatus.PendingApproval => "Pending Approval",
+        _ => s.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Stock Issues</h2>
+        <small class="text-muted">
+            End-of-day sales (auto-FEFO), damaged/expired goods disposal (SCM threshold: &gt; @Model.DisposalApprovalThreshold.ToString("N0") VND), and supplier returns
+        </small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.CanRecordDailySale)
+        {
+            <a asp-action="RecordSale" class="btn btn-primary">+ Record Daily Sale</a>
+        }
+        @if (Model.CanCreateDisposal)
+        {
+            <a asp-action="Create" asp-route-issueType="@IssueType.Disposal" class="btn btn-outline-danger">+ New Disposal</a>
+        }
+        @if (Model.CanCreateReturnToSupplier)
+        {
+            <a asp-action="Create" asp-route-issueType="@IssueType.ReturnToSupplier" class="btn btn-outline-warning text-dark">+ Return to Supplier</a>
+        }
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            @if (CurrentUser.IsChainWideRole)
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Facility</label>
+                    <select name="facilityId" asp-items="ViewBag.Facilities" class="form-select form-select-sm">
+                        <option value="">All Facilities</option>
+                    </select>
+                </div>
+            }
+            else
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Assigned Facility</label>
+                    <input type="text" class="form-control form-control-sm bg-light" value="@CurrentUser.FacilityName" readonly />
+                </div>
+            }
+
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Issue Type</label>
+                <select name="issueType" class="form-select form-select-sm">
+                    <option value="">All Types</option>
+                    <option value="@IssueType.DailySale" selected="@(Model.SelectedIssueType == IssueType.DailySale)">Daily Sale</option>
+                    <option value="@IssueType.Disposal" selected="@(Model.SelectedIssueType == IssueType.Disposal)">Disposal</option>
+                    <option value="@IssueType.ReturnToSupplier" selected="@(Model.SelectedIssueType == IssueType.ReturnToSupplier)">Return to Supplier</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All Statuses</option>
+                    <option value="@DocumentStatus.Draft" selected="@(Model.SelectedStatus == DocumentStatus.Draft)">Draft</option>
+                    <option value="@DocumentStatus.PendingApproval" selected="@(Model.SelectedStatus == DocumentStatus.PendingApproval)">Pending Approval</option>
+                    <option value="@DocumentStatus.Completed" selected="@(Model.SelectedStatus == DocumentStatus.Completed)">Completed</option>
+                    <option value="@DocumentStatus.Rejected" selected="@(Model.SelectedStatus == DocumentStatus.Rejected)">Rejected</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Issue Code</label>
+                <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="ISS-... or SALE-..." />
+            </div>
+
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Issues Table -->
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Code</th>
+                        <th>Facility</th>
+                        <th>Issue Type</th>
+                        <th class="text-center">Lines</th>
+                        <th class="text-end">Total Value</th>
+                        <th>Status</th>
+                        <th>Created By / Date (VN)</th>
+                        <th class="text-end pe-3">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Issues)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace fw-semibold">@item.Code</td>
+                            <td>
+                                <span class="font-monospace fw-semibold">@item.FacilityCode</span>
+                                <span class="text-muted small d-block">@item.FacilityName</span>
+                            </td>
+                            <td>
+                                <span class="badge @IssueTypeBadge(item.IssueType)">@IssueTypeLabel(item.IssueType)</span>
+                                @if (item.RequiresSupplyChainApproval)
+                                {
+                                    <div class="mt-1">
+                                        <span class="badge bg-dark">SCM Approval</span>
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-light text-dark border">@item.ItemCount</span>
+                            </td>
+                            <td class="text-end text-nowrap fw-semibold">@item.TotalValue.ToString("N0") VND</td>
+                            <td>
+                                <span class="badge @StatusBadge(item.Status)">@StatusLabel(item.Status)</span>
+                            </td>
+                            <td class="small">
+                                <div>@item.CreatedByName</div>
+                                <div class="text-muted font-monospace">@item.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</div>
+                            </td>
+                            <td class="text-end pe-3">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Issues.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-muted text-center py-4">
+                                No stock issues match the current filter.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

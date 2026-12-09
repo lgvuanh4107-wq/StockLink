@@ -1,0 +1,282 @@
+@model IssueDetailsViewModel
+@{
+    var issue = Model.Issue;
+    ViewData["Title"] = $"Issue {issue.Code}";
+
+    string IssueTypeBadge(IssueType t) => t switch
+    {
+        IssueType.DailySale => "bg-primary",
+        IssueType.Disposal => "bg-danger",
+        IssueType.ReturnToSupplier => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
+    string IssueTypeLabel(IssueType t) => t switch
+    {
+        IssueType.DailySale => "Daily Sale (Auto-FEFO)",
+        IssueType.Disposal => "Goods Disposal",
+        IssueType.ReturnToSupplier => "Return to Supplier",
+        _ => t.ToString()
+    };
+
+    string StatusBadge(DocumentStatus s) => s switch
+    {
+        DocumentStatus.Completed => "bg-success",
+        DocumentStatus.PendingApproval => "bg-warning text-dark",
+        DocumentStatus.Rejected => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(DocumentStatus s) => s switch
+    {
+        DocumentStatus.PendingApproval => "Pending Approval",
+        _ => s.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="sl-title mb-0">
+            Issue @issue.Code
+            <span class="badge @IssueTypeBadge(issue.IssueType) fs-6 align-middle ms-1">@IssueTypeLabel(issue.IssueType)</span>
+            <span class="badge @StatusBadge(issue.Status) fs-6 align-middle ms-1">@StatusLabel(issue.Status)</span>
+        </h2>
+        <small class="text-muted">
+            Facility: <strong>@issue.Facility?.Code &mdash; @issue.Facility?.Name</strong>
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        @if (Model.CanSubmit)
+        {
+            <form asp-action="Submit" asp-route-id="@issue.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Submit stock issue @issue.Code for approval?');">
+                <button type="submit" class="btn btn-primary">Submit for Approval</button>
+            </form>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to Issues</a>
+    </div>
+</div>
+
+<!-- Approval Routing Banner -->
+@if (Model.RequiresSupplyChainManagerApproval)
+{
+    <div class="alert alert-warning border-start border-4 border-danger d-flex justify-content-between align-items-center">
+        <div>
+            @if (issue.TotalValue > Model.DisposalApprovalThreshold)
+            {
+                <span class="badge bg-danger me-2">Requires Supply Chain Manager Approval (&gt; @Model.DisposalApprovalThreshold.ToString("N0") VND)</span>
+            }
+            else
+            {
+                <span class="badge bg-dark me-2">Requires Supply Chain Manager Approval</span>
+            }
+            <span>@Model.ApprovalRoutingDescription</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-light border small">
+        <strong>Approval Routing:</strong> @Model.ApprovalRoutingDescription
+    </div>
+}
+
+@if (Model.IsSameUserMakerCheckerBlocked)
+{
+    <div class="alert alert-info border-start border-4 border-info">
+        <strong>Maker-Checker Policy:</strong> You created this stock issue, so you cannot approve or reject it yourself.
+    </div>
+}
+
+<!-- Header & Summary KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card sl-card h-100">
+            <div class="card-body">
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Document Code</div>
+                    <div class="col-sm-8 font-monospace fw-bold">@issue.Code</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Facility</div>
+                    <div class="col-sm-8"><span class="font-monospace">@issue.Facility?.Code</span> &mdash; @issue.Facility?.Name</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Issue Type</div>
+                    <div class="col-sm-8"><span class="badge @IssueTypeBadge(issue.IssueType)">@IssueTypeLabel(issue.IssueType)</span></div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Created By / At (VN)</div>
+                    <div class="col-sm-8">
+                        @issue.CreatedBy?.FullName
+                        <span class="text-muted font-monospace ms-1">(@issue.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span>
+                    </div>
+                </div>
+                @if (issue.ApprovedBy != null && issue.ApprovedAt.HasValue)
+                {
+                    <div class="row mb-2">
+                        <div class="col-sm-4 text-muted">
+                            @(issue.IssueType == IssueType.DailySale ? "Recorded By / At (VN)" :
+                              issue.Status == DocumentStatus.Rejected ? "Rejected By / At (VN)" : "Approved By / At (VN)")
+                        </div>
+                        <div class="col-sm-8">
+                            @issue.ApprovedBy.FullName
+                            <span class="text-muted font-monospace ms-1">(@issue.ApprovedAt.Value.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span>
+                        </div>
+                    </div>
+                }
+                <div class="row">
+                    <div class="col-sm-4 text-muted">Reason / Note</div>
+                    <div class="col-sm-8">@(issue.Reason ?? "-")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card sl-card sl-stat mb-3">
+            <div class="card-body">
+                <div class="text-muted small">Total Issue Value</div>
+                <div class="num fs-3">@issue.TotalValue.ToString("N0") <span class="fs-6 fw-normal text-muted">VND</span></div>
+            </div>
+        </div>
+        <div class="card sl-card sl-stat">
+            <div class="card-body">
+                <div class="text-muted small">Total Units Across @issue.Items.Count Lot Line(s)</div>
+                <div class="num">@issue.Items.Sum(i => i.Quantity).ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Authorized Approver Action Panels -->
+@if (Model.CanApproveOrReject)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-7">
+            <div class="card sl-card border-start border-4 border-success h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-success mb-2">Approve Stock Issue</h5>
+                    <p class="small text-muted mb-3">
+                        Approving will deduct the specified batch quantities from <strong>@issue.Facility?.Code</strong> and write Stock Card movements.
+                    </p>
+                    <form asp-action="Approve" asp-route-id="@issue.Id" method="post"
+                          onsubmit="return confirm('Approve stock issue @issue.Code and deduct inventory?');">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Approval Note (Optional)</label>
+                            <input type="text" name="approvalNote" class="form-control form-control-sm" placeholder="Optional approval remark..." />
+                        </div>
+                        <button type="submit" class="btn btn-success">Approve Issue</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card sl-card border-start border-4 border-danger h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-danger mb-2">Reject Stock Issue</h5>
+                    <p class="small text-muted mb-3">
+                        Rejecting closes this document without deducting stock balances.
+                    </p>
+                    <form asp-action="Reject" asp-route-id="@issue.Id" method="post"
+                          onsubmit="return confirm('Reject stock issue @issue.Code?');">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Rejection Reason (Required)</label>
+                            <input type="text" name="rejectionReason" class="form-control form-control-sm" placeholder="Provide rejection reason..." required />
+                        </div>
+                        <button type="submit" class="btn btn-outline-danger">Reject</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Line Items Table -->
+<h5 class="sl-title">Issue Line Items</h5>
+<div class="card sl-card mb-4">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Product</th>
+                        <th>Batch Number</th>
+                        <th>Expiry Date</th>
+                        <th class="text-end">Quantity</th>
+                        <th class="text-end">Unit Cost</th>
+                        <th class="text-end">Line Value</th>
+                        <th class="pe-3">Line Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in issue.Items.OrderBy(i => i.Id))
+                    {
+                        var isExpired = item.Batch != null && item.Batch.ExpiryDate < Model.Today;
+                        <tr>
+                            <td class="ps-3">
+                                <span class="font-monospace small fw-semibold text-primary">@item.Product?.Code</span>
+                                <div><strong>@item.Product?.Name</strong> <span class="text-muted small">(@item.Product?.Unit)</span></div>
+                            </td>
+                            <td class="font-monospace fw-semibold">@item.Batch?.BatchNumber</td>
+                            <td class="text-nowrap">
+                                @item.Batch?.ExpiryDate.ToString("yyyy-MM-dd")
+                                @if (isExpired)
+                                {
+                                    <span class="badge bg-danger ms-1">Expired</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold">@item.Quantity.ToString("N0")</td>
+                            <td class="text-end text-nowrap">@item.UnitCost.ToString("N0") VND</td>
+                            <td class="text-end text-nowrap fw-bold">@((item.Quantity * item.UnitCost).ToString("N0")) VND</td>
+                            <td class="pe-3 small text-muted">@(item.Note ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Document Status History -->
+<h5 class="sl-title">Document Status History</h5>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Date / Time (VN)</th>
+                        <th>Transition</th>
+                        <th>Changed By</th>
+                        <th class="pe-3">Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.StatusLogs)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace small">@log.ChangedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <span class="badge bg-light text-dark border">@log.FromStatus</span>
+                                &rarr;
+                                <span class="badge bg-primary">@log.ToStatus</span>
+                            </td>
+                            <td>@(log.ChangedBy?.FullName ?? "-")</td>
+                            <td class="pe-3 text-muted">@(log.Note ?? "-")</td>
+                        </tr>
+                    }
+                    @if (!Model.StatusLogs.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-muted text-center py-3">
+                                No status log entries (historical seeded POS sale).
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
