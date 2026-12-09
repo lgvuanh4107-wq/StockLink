@@ -1,0 +1,49 @@
+@model StocktakeCreateViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "New Physical Stocktake";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Start Physical Stocktake Snapshot</h2>
+        <small class="text-muted">Snapshots current book quantities of active stock lots at your assigned facility.</small>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to Stocktakes</a>
+</div>
+
+<div class="card sl-card" style="max-width: 680px;">
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Facility</label>
+                <input type="text" class="form-control bg-light" value="@CurrentUser.FacilityName" readonly />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="CategoryId" class="form-label fw-semibold">Category Scope (Optional)</label>
+                <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select">
+                    <option value="">-- All Categories (Full Facility Count) --</option>
+                </select>
+                <div class="form-text">Leave blank to snapshot all active stock lots across every category at this facility.</div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Note" class="form-label fw-semibold">Count Purpose / Note</label>
+                <textarea asp-for="Note" class="form-control" rows="3" placeholder="e.g., Monthly cycle count for Dairy &amp; Chilled, or post-storm audit..."></textarea>
+                <span asp-validation-for="Note" class="text-danger"></span>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Generate Snapshot &amp; Enter Counts</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

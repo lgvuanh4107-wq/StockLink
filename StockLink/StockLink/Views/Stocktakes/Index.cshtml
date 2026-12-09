@@ -1,0 +1,146 @@
+@model StocktakesIndexViewModel
+@inject ICurrentUserService CurrentUser
+@{
+    ViewData["Title"] = "Physical Stocktakes";
+
+    string StatusBadge(DocumentStatus s) => s switch
+    {
+        DocumentStatus.Completed => "bg-success",
+        DocumentStatus.PendingApproval => "bg-warning text-dark",
+        DocumentStatus.Rejected => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(DocumentStatus s) => s switch
+    {
+        DocumentStatus.PendingApproval => "Pending Approval",
+        _ => s.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="sl-title mb-0">Physical Stocktakes &amp; Adjustments</h2>
+        <small class="text-muted">
+            SCM approval thresholds: &gt; @Model.ValueThreshold.ToString("N0") VND or &gt; @Model.PercentThreshold.ToString("0.##")% variance
+        </small>
+    </div>
+    @if (Model.CanCreate)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ New Stocktake</a>
+    }
+</div>
+
+<!-- Filter Bar -->
+<div class="card sl-card mb-3">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            @if (CurrentUser.IsChainWideRole)
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Facility</label>
+                    <select name="facilityId" asp-items="ViewBag.Facilities" class="form-select form-select-sm">
+                        <option value="">All Facilities</option>
+                    </select>
+                </div>
+            }
+            else
+            {
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Assigned Facility</label>
+                    <input type="text" class="form-control form-control-sm bg-light" value="@CurrentUser.FacilityName" readonly />
+                </div>
+            }
+
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All Statuses</option>
+                    <option value="@DocumentStatus.Draft" selected="@(Model.SelectedStatus == DocumentStatus.Draft)">Draft</option>
+                    <option value="@DocumentStatus.PendingApproval" selected="@(Model.SelectedStatus == DocumentStatus.PendingApproval)">Pending Approval</option>
+                    <option value="@DocumentStatus.Completed" selected="@(Model.SelectedStatus == DocumentStatus.Completed)">Completed</option>
+                    <option value="@DocumentStatus.Rejected" selected="@(Model.SelectedStatus == DocumentStatus.Rejected)">Rejected</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Stocktake Code</label>
+                <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="STK-..." />
+            </div>
+
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Stocktakes Table -->
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Code</th>
+                        <th>Facility</th>
+                        <th>Category Scope</th>
+                        <th class="text-center">Lots</th>
+                        <th class="text-end">Variance Value (%)</th>
+                        <th>Approval Level</th>
+                        <th>Status</th>
+                        <th>Created By / Date (VN)</th>
+                        <th class="text-end pe-3">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Stocktakes)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace fw-bold">@s.Code</td>
+                            <td>
+                                <span class="font-monospace fw-semibold">@s.FacilityCode</span>
+                                <span class="text-muted small d-block">@s.FacilityName</span>
+                            </td>
+                            <td>@s.CategoryScope</td>
+                            <td class="text-center"><span class="badge bg-light text-dark border">@s.ItemCount</span></td>
+                            <td class="text-end text-nowrap">
+                                <div class="fw-semibold @(s.TotalVarianceValue > 0 ? "text-danger" : "text-success")">
+                                    @s.TotalVarianceValue.ToString("N0") VND
+                                </div>
+                                <div class="small text-muted">@s.VariancePercent.ToString("0.##")%</div>
+                            </td>
+                            <td>
+                                @if (s.RequiresSupplyChainApproval)
+                                {
+                                    <span class="badge bg-dark">Supply Chain Manager</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-info text-dark">Facility Manager</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @StatusBadge(s.Status)">@StatusLabel(s.Status)</span>
+                            </td>
+                            <td class="small">
+                                <div>@s.CreatedByName</div>
+                                <div class="text-muted font-monospace">@s.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</div>
+                            </td>
+                            <td class="text-end pe-3">
+                                <a asp-action="Details" asp-route-id="@s.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Stocktakes.Any())
+                    {
+                        <tr>
+                            <td colspan="9" class="text-muted text-center py-4">No stocktakes match the current filter.</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

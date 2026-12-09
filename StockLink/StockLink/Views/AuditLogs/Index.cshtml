@@ -1,0 +1,200 @@
+@model AuditLogsIndexViewModel
+@{
+    ViewData["Title"] = "Audit Logs & Global Stock Card";
+    var isAuditTab = Model.ActiveTab == "audit";
+
+    string MovementBadgeClass(MovementType m) => m switch
+    {
+        MovementType.Receipt or MovementType.TransferIn => "bg-success",
+        MovementType.Sale => "bg-primary",
+        MovementType.TransferOut => "bg-info text-dark",
+        MovementType.Disposal or MovementType.TransitLoss => "bg-danger",
+        MovementType.ReturnToSupplier => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+}
+
+<div class="mb-3">
+    <h2 class="sl-title mb-0">Audit Logs &amp; Global Stock Card Ledger</h2>
+    <small class="text-muted">Chain-wide governance trail and immutable inventory movement ledger (latest 100 entries per view)</small>
+</div>
+
+<!-- Bootstrap 5 Nav Tabs -->
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(isAuditTab ? "active fw-semibold" : "")"
+                id="audit-tab" data-bs-toggle="tab" data-bs-target="#auditPane"
+                type="button" role="tab" aria-controls="auditPane" aria-selected="@(isAuditTab ? "true" : "false")">
+            System Audit Logs <span class="badge bg-secondary ms-1">@Model.AuditLogs.Count</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(!isAuditTab ? "active fw-semibold" : "")"
+                id="movements-tab" data-bs-toggle="tab" data-bs-target="#movementsPane"
+                type="button" role="tab" aria-controls="movementsPane" aria-selected="@(!isAuditTab ? "true" : "false")">
+            Global Stock Card Ledger <span class="badge bg-secondary ms-1">@Model.StockMovements.Count</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- TAB 1: System Audit Logs -->
+    <div class="tab-pane fade @(isAuditTab ? "show active" : "")" id="auditPane" role="tabpanel" aria-labelledby="audit-tab">
+        <div class="card sl-card mb-3">
+            <div class="card-body">
+                <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                    <input type="hidden" name="activeTab" value="audit" />
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">Entity Name</label>
+                        <select name="entityName" asp-items="ViewBag.EntityNames" class="form-select form-select-sm">
+                            <option value="">All Entities</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-muted mb-1">Search</label>
+                        <input type="text" name="auditSearch" value="@Model.AuditSearch" class="form-control form-control-sm" placeholder="User name/email, Action, or Details..." />
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                        <a asp-action="Index" asp-route-activeTab="audit" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card sl-card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Timestamp (VN)</th>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Entity</th>
+                                <th class="pe-3">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var log in Model.AuditLogs)
+                            {
+                                <tr>
+                                    <td class="ps-3 font-monospace small text-nowrap">@log.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                    <td class="small">
+                                        <div class="fw-semibold">@(log.User?.FullName ?? "System")</div>
+                                        <div class="text-muted font-monospace">@(log.User?.Email ?? "-")</div>
+                                    </td>
+                                    <td><span class="badge bg-primary">@log.Action</span></td>
+                                    <td class="font-monospace small">
+                                        @log.EntityName
+                                        @if (!string.IsNullOrEmpty(log.EntityId))
+                                        {
+                                            <span class="text-muted">#@log.EntityId</span>
+                                        }
+                                    </td>
+                                    <td class="pe-3 small">@(log.Details ?? "-")</td>
+                                </tr>
+                            }
+                            @if (!Model.AuditLogs.Any())
+                            {
+                                <tr>
+                                    <td colspan="5" class="text-muted text-center py-4">No audit log entries match the current filter.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: Global Stock Card Ledger -->
+    <div class="tab-pane fade @(!isAuditTab ? "show active" : "")" id="movementsPane" role="tabpanel" aria-labelledby="movements-tab">
+        <div class="card sl-card mb-3">
+            <div class="card-body">
+                <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                    <input type="hidden" name="activeTab" value="movements" />
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">Facility</label>
+                        <select name="facilityId" asp-items="ViewBag.Facilities" class="form-select form-select-sm">
+                            <option value="">All Facilities</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">Movement Type</label>
+                        <select name="movementType" class="form-select form-select-sm">
+                            <option value="">All Movement Types</option>
+                            @foreach (MovementType mt in Enum.GetValues(typeof(MovementType)))
+                            {
+                                <option value="@mt" selected="@(Model.SelectedMovementType == mt)">@mt</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1">Search</label>
+                        <input type="text" name="movementSearch" value="@Model.MovementSearch" class="form-control form-control-sm" placeholder="Product Code/Name, Batch, or Document Code..." />
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                        <a asp-action="Index" asp-route-activeTab="movements" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card sl-card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Date / Time (VN)</th>
+                                <th>Facility</th>
+                                <th>Product / Batch</th>
+                                <th>Type</th>
+                                <th>Document</th>
+                                <th class="text-end">Change</th>
+                                <th class="text-center">Before &rarr; After</th>
+                                <th class="pe-3">Note / User</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in Model.StockMovements)
+                            {
+                                <tr>
+                                    <td class="ps-3 font-monospace small text-nowrap">@m.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td class="font-monospace small fw-semibold">@m.Facility?.Code</td>
+                                    <td class="small">
+                                        <div><strong class="font-monospace text-primary">@m.Product?.Code</strong> @m.Product?.Name</div>
+                                        <div class="text-muted font-monospace">Batch: @m.Batch?.BatchNumber</div>
+                                    </td>
+                                    <td><span class="badge @MovementBadgeClass(m.MovementType)">@m.MovementType</span></td>
+                                    <td class="font-monospace small">
+                                        <strong>@m.DocumentCode</strong>
+                                        <div class="text-muted">@m.DocumentType</div>
+                                    </td>
+                                    <td class="text-end fw-bold @(m.QuantityChange > 0 ? "text-success" : m.QuantityChange < 0 ? "text-danger" : "text-muted")">
+                                        @(m.QuantityChange > 0 ? $"+{m.QuantityChange:N0}" : m.QuantityChange.ToString("N0"))
+                                    </td>
+                                    <td class="text-center font-monospace small">
+                                        @m.QuantityBefore.ToString("N0") &rarr; <strong>@m.QuantityAfter.ToString("N0")</strong>
+                                    </td>
+                                    <td class="pe-3 small">
+                                        <div>@(m.Note ?? "-")</div>
+                                        <div class="text-muted">@m.CreatedBy?.FullName</div>
+                                    </td>
+                                </tr>
+                            }
+                            @if (!Model.StockMovements.Any())
+                            {
+                                <tr>
+                                    <td colspan="8" class="text-muted text-center py-4">No stock movements match the current filter.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

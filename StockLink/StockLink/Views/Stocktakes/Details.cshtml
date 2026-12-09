@@ -1,0 +1,245 @@
+@model StocktakeDetailsViewModel
+@{
+    var s = Model.Stocktake;
+    ViewData["Title"] = $"Stocktake {s.Code}";
+
+    string StatusBadge(DocumentStatus st) => st switch
+    {
+        DocumentStatus.Completed => "bg-success",
+        DocumentStatus.PendingApproval => "bg-warning text-dark",
+        DocumentStatus.Rejected => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    string StatusLabel(DocumentStatus st) => st switch
+    {
+        DocumentStatus.PendingApproval => "Pending Approval",
+        _ => st.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="sl-title mb-0">
+            Stocktake @s.Code
+            <span class="badge @StatusBadge(s.Status) fs-6 align-middle ms-1">@StatusLabel(s.Status)</span>
+        </h2>
+        <small class="text-muted">
+            Facility: <strong>@s.Facility?.Code &mdash; @s.Facility?.Name</strong>
+            &bull; Scope: <strong>@(s.Category?.Name ?? "All Categories")</strong>
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        @if (Model.CanEditCount)
+        {
+            <a asp-action="EditCount" asp-route-id="@s.Id" class="btn btn-warning">Edit Count Sheet</a>
+        }
+        @if (Model.CanSubmit)
+        {
+            <form asp-action="Submit" asp-route-id="@s.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Submit stocktake @s.Code for approval?');">
+                <button type="submit" class="btn btn-primary">Submit for Approval</button>
+            </form>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to Stocktakes</a>
+    </div>
+</div>
+
+<!-- Variance Approval Routing Banner -->
+@if (Model.RequiresSupplyChainApproval)
+{
+    <div class="alert alert-warning border-start border-4 border-danger">
+        <span class="badge bg-danger me-2">Supply Chain Manager Approval Required</span>
+        <span>@Model.ApprovalRoutingDescription</span>
+    </div>
+}
+else
+{
+    <div class="alert alert-light border small">
+        <strong>Approval Routing:</strong> @Model.ApprovalRoutingDescription
+    </div>
+}
+
+@if (Model.IsSameUserMakerCheckerBlocked)
+{
+    <div class="alert alert-info border-start border-4 border-info">
+        <strong>Maker-Checker Policy:</strong> You created this stocktake, so you cannot approve or reject it yourself.
+    </div>
+}
+
+<!-- Summary Header & KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-md-7">
+        <div class="card sl-card h-100">
+            <div class="card-body">
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Facility</div>
+                    <div class="col-sm-8"><span class="font-monospace fw-bold">@s.Facility?.Code</span> &mdash; @s.Facility?.Name</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Category Scope</div>
+                    <div class="col-sm-8">@(s.Category?.Name ?? "All Categories")</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col-sm-4 text-muted">Created By / At (VN)</div>
+                    <div class="col-sm-8">@s.CreatedBy?.FullName <span class="text-muted font-monospace">(@s.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span></div>
+                </div>
+                @if (s.ApprovedBy != null && s.ApprovedAt.HasValue)
+                {
+                    <div class="row mb-2">
+                        <div class="col-sm-4 text-muted">@(s.Status == DocumentStatus.Rejected ? "Rejected By / At (VN)" : "Approved By / At (VN)")</div>
+                        <div class="col-sm-8">@s.ApprovedBy.FullName <span class="text-muted font-monospace">(@s.ApprovedAt.Value.AddHours(7).ToString("yyyy-MM-dd HH:mm"))</span></div>
+                    </div>
+                }
+                <div class="row">
+                    <div class="col-sm-4 text-muted">Note</div>
+                    <div class="col-sm-8">@(s.Note ?? "-")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="row g-3">
+            <div class="col-6">
+                <div class="card sl-card sl-stat h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Total Variance Value</div>
+                        <div class="fs-4 fw-bold @(Model.TotalVarianceValue > Model.ValueThreshold ? "text-danger" : "text-primary")">
+                            @Model.TotalVarianceValue.ToString("N0")
+                        </div>
+                        <div class="small text-muted">VND (Threshold: @Model.ValueThreshold.ToString("N0"))</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="card sl-card sl-stat h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Variance %</div>
+                        <div class="fs-4 fw-bold @(Model.VariancePercent > Model.PercentThreshold ? "text-danger" : "text-primary")">
+                            @Model.VariancePercent.ToString("0.##")%
+                        </div>
+                        <div class="small text-muted">@Model.NonZeroVarianceCount of @s.Items.Count lot(s) differ</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Authorized Approver Panel -->
+@if (Model.CanApproveOrReject)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-7">
+            <div class="card sl-card border-start border-4 border-success h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-success mb-2">Approve &amp; Post Stock Adjustments</h5>
+                    <p class="small text-muted mb-3">
+                        Approving updates <code>QuantityOnHand</code> for all @Model.NonZeroVarianceCount non-zero variance lot(s) and logs <code>StocktakeAdjustment</code> movements.
+                    </p>
+                    <form asp-action="Approve" asp-route-id="@s.Id" method="post"
+                          onsubmit="return confirm('Approve stocktake @s.Code and apply inventory adjustments?');">
+                        <div class="mb-2">
+                            <input type="text" name="approvalNote" class="form-control form-control-sm" placeholder="Optional approval note..." />
+                        </div>
+                        <button type="submit" class="btn btn-success">Approve &amp; Adjust Stock</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5">
+            <div class="card sl-card border-start border-4 border-danger h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold text-danger mb-2">Reject Stocktake</h5>
+                    <form asp-action="Reject" asp-route-id="@s.Id" method="post"
+                          onsubmit="return confirm('Reject stocktake @s.Code?');">
+                        <div class="mb-2">
+                            <input type="text" name="rejectionReason" class="form-control form-control-sm" placeholder="Rejection reason (required)..." required />
+                        </div>
+                        <button type="submit" class="btn btn-outline-danger">Reject</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Itemized Count Table -->
+<h5 class="sl-title">Itemized Physical Count</h5>
+<div class="card sl-card mb-4">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Product</th>
+                        <th>Batch Number</th>
+                        <th>Expiry Date</th>
+                        <th class="text-end">Book Qty</th>
+                        <th class="text-end">Counted Qty</th>
+                        <th class="text-end">Variance</th>
+                        <th class="text-end">Variance Value</th>
+                        <th class="pe-3">Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in s.Items.OrderByDescending(i => Math.Abs(i.Variance)).ThenBy(i => i.Product!.Code))
+                    {
+                        var rowCls = item.Variance < 0 ? "table-danger" : item.Variance > 0 ? "table-success" : "";
+                        var varVal = Math.Abs(item.Variance) * (item.Batch?.UnitCost ?? 0m);
+                        <tr class="@rowCls">
+                            <td class="ps-3">
+                                <span class="font-monospace small fw-semibold text-primary">@item.Product?.Code</span>
+                                <div><strong>@item.Product?.Name</strong> <span class="text-muted small">(@item.Product?.Unit)</span></div>
+                            </td>
+                            <td class="font-monospace small fw-semibold">@item.Batch?.BatchNumber</td>
+                            <td class="font-monospace small">@item.Batch?.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                            <td class="text-end">@item.BookQuantity.ToString("N0")</td>
+                            <td class="text-end fw-semibold">@item.CountedQuantity.ToString("N0")</td>
+                            <td class="text-end fw-bold @(item.Variance > 0 ? "text-success" : item.Variance < 0 ? "text-danger" : "text-muted")">
+                                @(item.Variance > 0 ? $"+{item.Variance:N0}" : item.Variance.ToString("N0"))
+                            </td>
+                            <td class="text-end text-nowrap">@varVal.ToString("N0") VND</td>
+                            <td class="pe-3 small">@(item.Reason ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Document Status History -->
+<h5 class="sl-title">Document Status History</h5>
+<div class="card sl-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Date / Time (VN)</th>
+                        <th>Transition</th>
+                        <th>Changed By</th>
+                        <th class="pe-3">Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.StatusLogs)
+                    {
+                        <tr>
+                            <td class="ps-3 font-monospace small">@log.ChangedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <span class="badge bg-light text-dark border">@log.FromStatus</span>
+                                &rarr;
+                                <span class="badge bg-primary">@log.ToStatus</span>
+                            </td>
+                            <td>@(log.ChangedBy?.FullName ?? "-")</td>
+                            <td class="pe-3 text-muted">@(log.Note ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
