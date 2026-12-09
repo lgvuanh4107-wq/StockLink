@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StockLink.Data;
@@ -20,17 +20,12 @@ namespace StockLink.Controllers
         {
             var model = new DashboardViewModel
             {
-                WarehouseCount = await _context.Warehouses.CountAsync(),
-                ProductCount = await _context.Products.CountAsync(),
-                TotalQuantity = await _context.Inventories.SumAsync(i => (int?)i.Quantity) ?? 0,
-                LowStock = await _context.Inventories
-                    .Include(i => i.Warehouse)
-                    .Include(i => i.Product)
-                    .Where(i => i.Quantity < 20)
-                    .OrderBy(i => i.Quantity)
-                    .Take(5)
-                    .ToListAsync()
+                FacilityCount = await _context.Facilities.CountAsync(f => f.IsActive),
+                ProductCount = await _context.Products.CountAsync(p => p.IsActive),
+                SupplierCount = await _context.Suppliers.CountAsync(s => s.IsActive),
+                TotalQuantityOnHand = await _context.StockLots.SumAsync(l => (int?)l.QuantityOnHand) ?? 0
             };
+
             return View(model);
         }
     }

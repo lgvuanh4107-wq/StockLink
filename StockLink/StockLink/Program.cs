@@ -1,10 +1,7 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using StockLink.Data;
 using StockLink.Models;
-using StockLink;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("StockLinkContext")));
 
-// 2. ASP.NET Core Identity (user + role)
+// 2. ASP.NET Core Identity (custom ApplicationUser + IdentityRole)
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
@@ -25,33 +22,12 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
-// 3. Đa ngôn ngữ (Tiếng Việt mặc định + English)
-builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
-
-builder.Services.Configure<RequestLocalizationOptions>(options =>
-{
-    // Culture = định dạng số/ngày (giữ en-US), UICulture = ngôn ngữ hiển thị
-    options.DefaultRequestCulture = new RequestCulture("en-US", "vi");
-    options.SupportedCultures = new[] { new CultureInfo("en-US") };
-    options.SupportedUICultures = new[] { new CultureInfo("vi"), new CultureInfo("en") };
-    options.RequestCultureProviders = new List<IRequestCultureProvider>
-    {
-        new CookieRequestCultureProvider()   // đọc ngôn ngữ từ cookie do nút VI | EN tạo ra
-    };
-});
-
-// 4. MVC (+ dịch giao diện và thông báo validation)
-builder.Services.AddControllersWithViews()
-    .AddViewLocalization()
-    .AddDataAnnotationsLocalization(options =>
-    {
-        options.DataAnnotationLocalizerProvider = (type, factory) =>
-            factory.Create(typeof(SharedResource));
-    });
+// 3. MVC (English-only)
+builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
 
-// 5. Tự tạo DB, role, tài khoản mẫu và dữ liệu mẫu khi chạy
+// 4. Apply migrations and seed core roles + default SystemAdmin account
 using (var scope = app.Services.CreateScope())
 {
     await DbSeeder.SeedAsync(scope.ServiceProvider);
@@ -64,7 +40,6 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
-app.UseRequestLocalization();
 app.UseRouting();
 
 app.UseAuthentication();

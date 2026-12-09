@@ -1,19 +1,30 @@
-﻿@model IEnumerable<Product>
+@model IEnumerable<Product>
 @{
-    ViewData["Title"] = L["Danh sách sản phẩm"].Value;
-    var canEdit = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Manager);
+    ViewData["Title"] = "Products";
+    var canEdit = User.IsInRole(AppRoles.SupplyChainManager);
 }
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="sl-title mb-0">@L["Danh sách sản phẩm"]</h2>
+    <h2 class="sl-title mb-0">Product Catalog</h2>
     @if (canEdit)
     {
-        <a asp-action="Create" class="btn btn-primary">@L["+ Thêm sản phẩm"]</a>
+        <a asp-action="Create" class="btn btn-primary">+ Add Product</a>
     }
 </div>
 <div class="card sl-card">
     <div class="card-body p-0">
         <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>@L["Mã SP"]</th><th>@L["Tên sản phẩm"]</th><th>@L["Danh mục"]</th><th>@L["Đơn vị"]</th><th>@L["Giá (VNĐ)"]</th><th>@L["Thao tác"]</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Unit</th>
+                    <th>Storage</th>
+                    <th>Ref. Cost</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
             <tbody>
                 @foreach (var p in Model)
                 {
@@ -22,17 +33,30 @@
                         <td><strong>@p.Name</strong></td>
                         <td>@p.Category?.Name</td>
                         <td>@p.Unit</td>
-                        <td>@p.Price.ToString("N0", System.Globalization.CultureInfo.CurrentUICulture)</td>
+                        <td>@p.StorageType</td>
+                        <td>@p.ReferenceCost.ToString("N2")</td>
                         <td>
-                            <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-info text-white">@L["Chi tiết"]</a>
+                            <span class="badge @(p.IsActive ? "bg-success" : "bg-secondary")">
+                                @(p.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-info text-white">Details</a>
                             @if (canEdit)
                             {
-                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-warning">@L["Sửa"]</a>
-                                <a asp-action="Delete" asp-route-id="@p.Id" class="btn btn-sm btn-danger">@L["Xóa"]</a>
+                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-warning">Edit</a>
+                                <a asp-action="Delete" asp-route-id="@p.Id" class="btn btn-sm btn-danger">Deactivate</a>
                             }
                         </td>
                     </tr>
                 }
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-muted text-center py-3">No products found.</td>
+                    </tr>
+                }
             </tbody>
         </table>
-    </div></div>
+    </div>
+</div>

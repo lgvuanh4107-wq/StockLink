@@ -1,16 +1,16 @@
-﻿@model Product
+@model Product
 @{
-    ViewData["Title"] = L["Sửa sản phẩm"].Value;
+    ViewData["Title"] = "Edit Product";
 }
-<h2 class="sl-title">@L["Sửa sản phẩm"]</h2>
+<h2 class="sl-title">Edit Product</h2>
 <div class="card sl-card">
     <div class="card-body">
         <form asp-action="Edit" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <input type="hidden" asp-for="Id" />
             <partial name="_Form" />
-            <button type="submit" class="btn btn-primary">@L["Cập nhật"]</button>
-            <a asp-action="Index" class="btn btn-outline-secondary">@L["Hủy"]</a>
+            <button type="submit" class="btn btn-primary">Update</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
         </form>
     </div>
 </div>

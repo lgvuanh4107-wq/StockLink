@@ -1,9 +1,9 @@
-﻿@{
-    ViewData["Title"] = L["Không có quyền truy cập"].Value;
+@{
+    ViewData["Title"] = "Access Denied";
 }
 <div class="text-center py-5">
     <h1 class="display-4 text-danger">403</h1>
-    <h4>@L["Bạn không có quyền truy cập chức năng này"]</h4>
-    <p class="text-muted">@L["Vui lòng liên hệ quản trị viên hoặc đăng nhập bằng tài khoản khác."]</p>
-    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">@L["Về trang chủ"]</a>
+    <h4>You do not have permission to access this page</h4>
+    <p class="text-muted">Please contact a system administrator or sign in with an authorized account.</p>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Back to Dashboard</a>
 </div>

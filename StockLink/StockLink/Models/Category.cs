@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace StockLink.Models
 {
@@ -6,10 +6,12 @@ namespace StockLink.Models
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "Trường này là bắt buộc")]
-        [StringLength(100, ErrorMessage = "Tối đa {1} ký tự")]
-        [Display(Name = "Danh mục")]
+        [Required(ErrorMessage = "Category name is required.")]
+        [StringLength(100, ErrorMessage = "Maximum {1} characters.")]
         public string Name { get; set; } = string.Empty;
+
+        [StringLength(500, ErrorMessage = "Maximum {1} characters.")]
+        public string? Description { get; set; }
 
         public ICollection<Product> Products { get; set; } = new List<Product>();
     }

@@ -1,12 +1,13 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using StockLink.Models;
 using StockLink.ViewModels;
 
 namespace StockLink.Controllers
 {
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = AppRoles.SystemAdmin)]
     public class UsersController : Controller
     {
         private readonly UserManager<ApplicationUser> _userManager;
@@ -18,17 +19,25 @@ namespace StockLink.Controllers
 
         public async Task<IActionResult> Index()
         {
+            var users = await _userManager.Users
+                .Include(u => u.Facility)
+                .OrderBy(u => u.Email)
+                .ToListAsync();
+
             var rows = new List<UserRowViewModel>();
-            foreach (var u in _userManager.Users.OrderBy(u => u.Email).ToList())
+            foreach (var u in users)
             {
                 var roles = await _userManager.GetRolesAsync(u);
                 rows.Add(new UserRowViewModel
                 {
                     FullName = u.FullName,
-                    Email = u.Email ?? "",
-                    Roles = string.Join(", ", roles)
+                    Email = u.Email ?? string.Empty,
+                    Roles = string.Join(", ", roles),
+                    FacilityName = u.Facility?.Name ?? "-",
+                    IsActive = u.IsActive
                 });
             }
+
             return View(rows);
         }
     }

@@ -1,12 +1,12 @@
-﻿@model LoginViewModel
+@model LoginViewModel
 @{
-    ViewData["Title"] = L["Đăng nhập"].Value;
+    ViewData["Title"] = "Sign In";
 }
 
 <div class="sl-login-wrap">
     <div class="card sl-card">
         <div class="card-body p-4">
-            <h3 class="sl-title text-center">@L["Đăng nhập StockLink"]</h3>
+            <h3 class="sl-title text-center">Sign in to StockLink</h3>
             <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
                 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
                 <div class="mb-3">
@@ -23,18 +23,16 @@
                     <input asp-for="RememberMe" class="form-check-input" />
                     <label asp-for="RememberMe" class="form-check-label"></label>
                 </div>
-                <button type="submit" class="btn btn-primary w-100">@L["Đăng nhập"]</button>
+                <button type="submit" class="btn btn-primary w-100">Sign In</button>
             </form>
         </div>
     </div>
 
     <div class="card sl-card mt-3">
         <div class="card-body small">
-            <strong>@L["Tài khoản demo:"]</strong>
+            <strong>Default System Admin:</strong>
             <ul class="mb-0">
-                <li>Admin: admin@@stocklink.com / Admin@@123</li>
-                <li>@L["Quản lý kho"]: manager@@stocklink.com / Manager@@123</li>
-                <li>@L["Nhân viên kho"]: staff@@stocklink.com / Staff@@123</li>
+                <li>SystemAdmin: admin@@stocklink.com / Admin@@123</li>
             </ul>
         </div>
     </div>

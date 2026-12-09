@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
+using StockLink.Models.Enums;
 
 namespace StockLink.Models
 {
@@ -6,29 +7,46 @@ namespace StockLink.Models
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "Vui lòng nhập mã sản phẩm")]
-        [StringLength(30, ErrorMessage = "Tối đa {1} ký tự")]
-        [Display(Name = "Mã SP")]
+        [Required(ErrorMessage = "Product code is required.")]
+        [StringLength(30, ErrorMessage = "Maximum {1} characters.")]
+        [Display(Name = "Product Code")]
         public string Code { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Vui lòng nhập tên sản phẩm")]
-        [StringLength(150, ErrorMessage = "Tối đa {1} ký tự")]
-        [Display(Name = "Tên sản phẩm")]
+        [StringLength(50, ErrorMessage = "Maximum {1} characters.")]
+        public string? Barcode { get; set; }
+
+        [Required(ErrorMessage = "Product name is required.")]
+        [StringLength(150, ErrorMessage = "Maximum {1} characters.")]
+        [Display(Name = "Product Name")]
         public string Name { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Vui lòng nhập đơn vị tính")]
-        [StringLength(20, ErrorMessage = "Tối đa {1} ký tự")]
-        [Display(Name = "Đơn vị")]
-        public string Unit { get; set; } = string.Empty;
-
-        [Range(0, 1000000000, ErrorMessage = "Giá phải từ 0 trở lên")]
-        [Display(Name = "Giá (VNĐ)")]
-        public decimal Price { get; set; }
-
-        [Display(Name = "Danh mục")]
+        [Display(Name = "Category")]
         public int CategoryId { get; set; }
         public Category? Category { get; set; }
 
-        public ICollection<InventoryItem> Inventories { get; set; } = new List<InventoryItem>();
+        [Required(ErrorMessage = "Unit is required.")]
+        [StringLength(30, ErrorMessage = "Maximum {1} characters.")]
+        public string Unit { get; set; } = string.Empty;
+
+        [Display(Name = "Storage Type")]
+        public StorageType StorageType { get; set; } = StorageType.Ambient;
+
+        [Range(0, 36500, ErrorMessage = "Shelf life days must be 0 or greater.")]
+        [Display(Name = "Standard Shelf Life (Days)")]
+        public int StandardShelfLifeDays { get; set; }
+
+        [Range(0, 36500, ErrorMessage = "Expiry warning days must be 0 or greater.")]
+        [Display(Name = "Expiry Warning (Days)")]
+        public int ExpiryWarningDays { get; set; }
+
+        [Range(0, 1000000000, ErrorMessage = "Reference cost must be 0 or greater.")]
+        [Display(Name = "Reference Cost")]
+        public decimal ReferenceCost { get; set; }
+
+        [Display(Name = "Active")]
+        public bool IsActive { get; set; } = true;
+
+        public ICollection<FacilityProductSetting> FacilitySettings { get; set; } = new List<FacilityProductSetting>();
+        public ICollection<Batch> Batches { get; set; } = new List<Batch>();
     }
 }

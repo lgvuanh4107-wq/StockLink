@@ -1,21 +1,36 @@
-﻿@model List<UserRowViewModel>
+@model List<UserRowViewModel>
 @{
-    ViewData["Title"] = L["Tài khoản"].Value;
+    ViewData["Title"] = "Accounts";
 }
-<h2 class="sl-title">@L["Danh sách tài khoản"]</h2>
+<h2 class="sl-title">User Accounts</h2>
 <div class="card sl-card">
     <div class="card-body p-0">
         <table class="table table-hover mb-0">
-            <thead><tr><th>@L["Họ tên"]</th><th>@L["Email"]</th><th>@L["Vai trò"]</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>Full Name</th>
+                    <th>Email</th>
+                    <th>Facility</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
             <tbody>
                 @foreach (var u in Model)
                 {
                     <tr>
                         <td>@u.FullName</td>
                         <td>@u.Email</td>
+                        <td>@u.FacilityName</td>
                         <td><span class="badge bg-primary">@u.Roles</span></td>
+                        <td>
+                            <span class="badge @(u.IsActive ? "bg-success" : "bg-secondary")">
+                                @(u.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </td>
                     </tr>
                 }
             </tbody>
         </table>
-    </div></div>
+    </div>
+</div>

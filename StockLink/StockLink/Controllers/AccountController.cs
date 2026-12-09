@@ -1,7 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Localization;
 using StockLink.Models;
 using StockLink.ViewModels;
 
@@ -11,13 +10,11 @@ namespace StockLink.Controllers
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IStringLocalizer<SharedResource> _L;
 
-        public AccountController(SignInManager<ApplicationUser> signInManager,
-                                 UserManager<ApplicationUser> userManager,
-                                 IStringLocalizer<SharedResource> localizer)
+        public AccountController(
+            SignInManager<ApplicationUser> signInManager,
+            UserManager<ApplicationUser> userManager)
         {
-            _L = localizer;
             _signInManager = signInManager;
             _userManager = userManager;
         }
@@ -39,7 +36,7 @@ namespace StockLink.Controllers
             if (!ModelState.IsValid) return View(model);
 
             var user = await _userManager.FindByEmailAsync(model.Email);
-            if (user != null)
+            if (user != null && user.IsActive)
             {
                 var result = await _signInManager.PasswordSignInAsync(
                     user, model.Password, model.RememberMe, lockoutOnFailure: false);
@@ -47,12 +44,12 @@ namespace StockLink.Controllers
                 if (result.Succeeded)
                 {
                     if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
-                        return Redirect(returnUrl);
+                        return LocalRedirect(returnUrl);
                     return RedirectToAction("Index", "Home");
                 }
             }
 
-            ModelState.AddModelError(string.Empty, _L["Email hoặc mật khẩu không đúng."].Value);
+            ModelState.AddModelError(string.Empty, "Invalid email or password, or the account is inactive.");
             return View(model);
         }
 
@@ -60,7 +57,7 @@ namespace StockLink.Controllers
         public async Task<IActionResult> Logout()
         {
             await _signInManager.SignOutAsync();
-            return RedirectToAction("Login");
+            return RedirectToAction(nameof(Login));
         }
 
         [AllowAnonymous]

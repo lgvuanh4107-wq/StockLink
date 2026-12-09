@@ -1,11 +1,16 @@
-﻿@model Product
+@model Product
 <div class="row">
     <div class="col-md-4 mb-3">
         <label asp-for="Code" class="form-label"></label>
         <input asp-for="Code" class="form-control" />
         <span asp-validation-for="Code" class="text-danger"></span>
     </div>
-    <div class="col-md-8 mb-3">
+    <div class="col-md-4 mb-3">
+        <label asp-for="Barcode" class="form-label"></label>
+        <input asp-for="Barcode" class="form-control" />
+        <span asp-validation-for="Barcode" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
         <label asp-for="Name" class="form-label"></label>
         <input asp-for="Name" class="form-control" />
         <span asp-validation-for="Name" class="text-danger"></span>
@@ -22,8 +27,28 @@
         <span asp-validation-for="Unit" class="text-danger"></span>
     </div>
     <div class="col-md-4 mb-3">
-        <label asp-for="Price" class="form-label"></label>
-        <input asp-for="Price" class="form-control" />
-        <span asp-validation-for="Price" class="text-danger"></span>
+        <label asp-for="StorageType" class="form-label"></label>
+        <select asp-for="StorageType" asp-items="Html.GetEnumSelectList<StorageType>()" class="form-select"></select>
     </div>
+</div>
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <label asp-for="StandardShelfLifeDays" class="form-label"></label>
+        <input asp-for="StandardShelfLifeDays" class="form-control" />
+        <span asp-validation-for="StandardShelfLifeDays" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="ExpiryWarningDays" class="form-label"></label>
+        <input asp-for="ExpiryWarningDays" class="form-control" />
+        <span asp-validation-for="ExpiryWarningDays" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="ReferenceCost" class="form-label"></label>
+        <input asp-for="ReferenceCost" class="form-control" />
+        <span asp-validation-for="ReferenceCost" class="text-danger"></span>
+    </div>
+</div>
+<div class="form-check mb-3">
+    <input asp-for="IsActive" class="form-check-input" />
+    <label asp-for="IsActive" class="form-check-label"></label>
 </div>

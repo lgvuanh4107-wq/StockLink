@@ -1,15 +1,15 @@
-﻿@model Product
+@model Product
 @{
-    ViewData["Title"] = L["Thêm sản phẩm"].Value;
+    ViewData["Title"] = "Create Product";
 }
-<h2 class="sl-title">@L["Thêm sản phẩm mới"]</h2>
+<h2 class="sl-title">Add New Product</h2>
 <div class="card sl-card">
     <div class="card-body">
         <form asp-action="Create" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <partial name="_Form" />
-            <button type="submit" class="btn btn-primary">@L["Lưu"]</button>
-            <a asp-action="Index" class="btn btn-outline-secondary">@L["Hủy"]</a>
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
         </form>
     </div>
 </div>
