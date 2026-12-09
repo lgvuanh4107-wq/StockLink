@@ -67,6 +67,13 @@
                                 </li>
                             }
 
+                            @if (CurrentUser.IsAuthenticated && !CurrentUser.IsSystemAdmin)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @Active("AiAssistant")" asp-controller="AiAssistant" asp-action="Index">✨ AI Assistant <span class="badge bg-info text-dark align-middle">AI</span></a>
+                                </li>
+                            }
+
                             @if (showMasterData)
                             {
                                 <li class="nav-item dropdown">

@@ -27,6 +27,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IInventoryAnalyticsService, InventoryAnalyticsService>();
+builder.Services.AddScoped<IAiQueryService, AiQueryService>();
 
 builder.Services.AddAuthorization(options =>
 {

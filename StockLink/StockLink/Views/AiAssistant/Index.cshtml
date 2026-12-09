@@ -1,0 +1,167 @@
+@model AiAssistantViewModel
+@{
+    ViewData["Title"] = "AI Assistant";
+}
+
+<div class="mb-3">
+    <h2 class="sl-title mb-0">AI Inventory Assistant</h2>
+    <div class="text-muted small">Ask questions about stock, expiry, surplus, demand and pending documents in plain English.</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-dark">@Model.RoleLabel</span>
+                    <span class="badge @(Model.IsScoped ? "bg-warning text-dark" : "bg-success")">@Model.ScopeLabel</span>
+                </div>
+                <form method="get" asp-action="Index" id="aiForm">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" id="aiQuestion" name="q" maxlength="500" value="@Model.Question"
+                               placeholder="e.g. Which products are critically low or out of stock?" autocomplete="off" />
+                        <button type="submit" class="btn btn-primary">Ask Assistant</button>
+                    </div>
+                </form>
+                <div class="small text-muted mb-2">Try a sample question:</div>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var s in Model.SampleQuestions)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill ai-chip" data-q="@s">@s</button>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (Model.Result != null)
+        {
+            var res = Model.Result;
+            <div class="card shadow-sm mb-4 @(res.IsSuccess ? "" : "border-warning")">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="fw-bold">Answer</span>
+                    <span class="d-flex gap-2">
+                        <span class="badge bg-light text-dark border">@res.Category</span>
+                        <span class="badge @(Model.IsScoped ? "bg-warning text-dark" : "bg-success")">@res.ScopeLabel</span>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div class="text-muted small mb-1">“@res.Question”</div>
+                    @if (!string.IsNullOrEmpty(res.MatchedEntities))
+                    {
+                        <div class="small text-muted mb-2">Understood — @res.MatchedEntities</div>
+                    }
+                    <p class="fs-6 mb-3">@res.Summary</p>
+
+                    @if (res.Kpis.Any())
+                    {
+                        <div class="row g-2 mb-3">
+                            @foreach (var k in res.Kpis)
+                            {
+                                <div class="col-6 col-md-3">
+                                    <div class="border rounded p-2 text-center">
+                                        <div class="fs-5 fw-bold @k.CssClass">@k.Value</div>
+                                        <div class="small text-muted">@k.Label</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (res.Rows.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        @foreach (var c in res.Columns)
+                                        {
+                                            <th>@c</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in res.Rows)
+                                    {
+                                        <tr>
+                                            @foreach (var cell in row)
+                                            {
+                                                <td class="@(cell.AlignEnd ? "text-end" : "") @(cell.Highlight ? "fw-bold text-danger" : "")">
+                                                    @if (!string.IsNullOrEmpty(cell.BadgeClass))
+                                                    {
+                                                        <span class="badge @cell.BadgeClass">@cell.Text</span>
+                                                    }
+                                                    else if (!string.IsNullOrEmpty(cell.Url))
+                                                    {
+                                                        <a href="@cell.Url">@cell.Text</a>
+                                                    }
+                                                    else
+                                                    {
+                                                        @cell.Text
+                                                    }
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    @if (res.Suggestions.Any())
+                    {
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @foreach (var s in res.Suggestions)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill ai-chip" data-q="@s">@s</button>
+                            }
+                        </div>
+                    }
+
+                    @if (res.Actions.Any())
+                    {
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var a in res.Actions)
+                            {
+                                <a href="@a.Url" class="btn btn-sm btn-primary">@a.Label</a>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-header fw-bold">Recent Queries</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var h in Model.History)
+                {
+                    <li class="list-group-item">
+                        <a href="#" class="ai-chip text-decoration-none" data-q="@h.Question">@h.Question</a>
+                        <div class="small text-muted">
+                            <span class="badge @(h.IsSuccess ? "bg-light text-dark border" : "bg-warning text-dark")">@h.Category</span>
+                            @h.CreatedAt.AddHours(7).ToString("yyyy-MM-dd HH:mm")
+                        </div>
+                    </li>
+                }
+                @if (!Model.History.Any())
+                {
+                    <li class="list-group-item text-muted small">No queries yet.</li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.ai-chip').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.getElementById('aiQuestion').value = el.getAttribute('data-q');
+                document.getElementById('aiForm').submit();
+            });
+        });
+    </script>
+}
