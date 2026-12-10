@@ -736,167 +736,176 @@ namespace StockLink.Controllers
 
             await using var tx = await _context.Database.BeginTransactionAsync();
 
-            var receipt = await _context.StockReceipts
-                .Include(r => r.Facility)
-                .Include(r => r.Items)
-                    .ThenInclude(i => i.Product)
-                .FirstOrDefaultAsync(r => r.Id == id);
-
-            if (receipt == null)
+            try
             {
-                return NotFound();
-            }
+                var receipt = await _context.StockReceipts
+                    .Include(r => r.Facility)
+                    .Include(r => r.Items)
+                        .ThenInclude(i => i.Product)
+                    .FirstOrDefaultAsync(r => r.Id == id);
 
-            if (receipt.FacilityId != _currentUser.FacilityId.Value)
-            {
-                return Forbid();
-            }
-
-            if (receipt.CreatedById == _currentUser.UserId)
-            {
-                TempData["Error"] = "Maker-Checker violation: You cannot approve a receipt created by yourself.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            if (receipt.Status != DocumentStatus.PendingApproval)
-            {
-                TempData["Error"] = "Only receipts pending approval can be approved.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            var today = GetVietnamToday();
-            var (minNormalRatio, exceptionRatio) = await LoadShelfLifeThresholdsAsync();
-            var hasException = false;
-            var facility = receipt.Facility!;
-
-            foreach (var item in receipt.Items)
-            {
-                var product = item.Product!;
-                if ((product.StorageType == StorageType.Chilled && !facility.HasChilledStorage) ||
-                    (product.StorageType == StorageType.Frozen && !facility.HasFrozenStorage))
+                if (receipt == null)
                 {
-                    TempData["Error"] = $"Cannot approve: Product '{product.Code}' ({product.StorageType}) is incompatible with facility '{facility.Code}'.";
+                    return NotFound();
+                }
+
+                if (receipt.FacilityId != _currentUser.FacilityId.Value)
+                {
+                    return Forbid();
+                }
+
+                if (receipt.CreatedById == _currentUser.UserId)
+                {
+                    TempData["Error"] = "Maker-Checker violation: You cannot approve a receipt created by yourself.";
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                if (item.ExpiryDate <= today)
+                if (receipt.Status != DocumentStatus.PendingApproval)
                 {
-                    TempData["Error"] = $"Cannot approve: Batch '{item.BatchNumber}' is already expired or expires today.";
+                    TempData["Error"] = "Only receipts pending approval can be approved.";
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                var eval = EvaluateShelfLife(today, item.ManufactureDate, item.ExpiryDate, minNormalRatio, exceptionRatio);
-                if (eval.Status == ShelfLifeCheckStatus.BelowMinimum)
+                var today = GetVietnamToday();
+                var (minNormalRatio, exceptionRatio) = await LoadShelfLifeThresholdsAsync();
+                var hasException = false;
+                var facility = receipt.Facility!;
+
+                foreach (var item in receipt.Items)
                 {
-                    TempData["Error"] = $"Cannot approve: Batch '{item.BatchNumber}' remaining shelf life ({eval.Ratio * 100:0.#}%) is below the 1/3 minimum threshold.";
-                    return RedirectToAction(nameof(Details), new { id });
-                }
-
-                if (eval.Status == ShelfLifeCheckStatus.ExceptionRequired)
-                {
-                    hasException = true;
-                }
-            }
-
-            if (hasException && string.IsNullOrWhiteSpace(approvalNote))
-            {
-                TempData["Error"] = "An approval confirmation note is required because one or more line items have less than 2/3 remaining shelf life.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            var now = DateTime.UtcNow;
-            var cleanNote = string.IsNullOrWhiteSpace(approvalNote) ? null : approvalNote.Trim();
-
-            foreach (var item in receipt.Items)
-            {
-                var batch = await _context.Batches
-                    .FirstOrDefaultAsync(b => b.ProductId == item.ProductId && b.BatchNumber == item.BatchNumber);
-
-                if (batch == null)
-                {
-                    batch = new Batch
+                    var product = item.Product!;
+                    if ((product.StorageType == StorageType.Chilled && !facility.HasChilledStorage) ||
+                        (product.StorageType == StorageType.Frozen && !facility.HasFrozenStorage))
                     {
-                        ProductId = item.ProductId,
-                        BatchNumber = item.BatchNumber,
-                        ManufactureDate = item.ManufactureDate,
-                        ExpiryDate = item.ExpiryDate,
-                        SupplierId = receipt.SupplierId,
-                        UnitCost = item.UnitCost,
-                        CreatedAt = now
-                    };
-                    _context.Batches.Add(batch);
-                    await _context.SaveChangesAsync();
+                        TempData["Error"] = $"Cannot approve: Product '{product.Code}' ({product.StorageType}) is incompatible with facility '{facility.Code}'.";
+                        return RedirectToAction(nameof(Details), new { id });
+                    }
+
+                    if (item.ExpiryDate <= today)
+                    {
+                        TempData["Error"] = $"Cannot approve: Batch '{item.BatchNumber}' is already expired or expires today.";
+                        return RedirectToAction(nameof(Details), new { id });
+                    }
+
+                    var eval = EvaluateShelfLife(today, item.ManufactureDate, item.ExpiryDate, minNormalRatio, exceptionRatio);
+                    if (eval.Status == ShelfLifeCheckStatus.BelowMinimum)
+                    {
+                        TempData["Error"] = $"Cannot approve: Batch '{item.BatchNumber}' remaining shelf life ({eval.Ratio * 100:0.#}%) is below the 1/3 minimum threshold.";
+                        return RedirectToAction(nameof(Details), new { id });
+                    }
+
+                    if (eval.Status == ShelfLifeCheckStatus.ExceptionRequired)
+                    {
+                        hasException = true;
+                    }
                 }
 
-                item.BatchId = batch.Id;
-
-                var stockLot = await _context.StockLots
-                    .FirstOrDefaultAsync(sl => sl.FacilityId == receipt.FacilityId && sl.BatchId == batch.Id);
-
-                if (stockLot == null)
+                if (hasException && string.IsNullOrWhiteSpace(approvalNote))
                 {
-                    stockLot = new StockLot
+                    TempData["Error"] = "An approval confirmation note is required because one or more line items have less than 2/3 remaining shelf life.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                var now = DateTime.UtcNow;
+                var cleanNote = string.IsNullOrWhiteSpace(approvalNote) ? null : approvalNote.Trim();
+
+                foreach (var item in receipt.Items)
+                {
+                    var batch = await _context.Batches
+                        .FirstOrDefaultAsync(b => b.ProductId == item.ProductId && b.BatchNumber == item.BatchNumber);
+
+                    if (batch == null)
+                    {
+                        batch = new Batch
+                        {
+                            ProductId = item.ProductId,
+                            BatchNumber = item.BatchNumber,
+                            ManufactureDate = item.ManufactureDate,
+                            ExpiryDate = item.ExpiryDate,
+                            SupplierId = receipt.SupplierId,
+                            UnitCost = item.UnitCost,
+                            CreatedAt = now
+                        };
+                        _context.Batches.Add(batch);
+                        await _context.SaveChangesAsync();
+                    }
+
+                    item.BatchId = batch.Id;
+
+                    var stockLot = await _context.StockLots
+                        .FirstOrDefaultAsync(sl => sl.FacilityId == receipt.FacilityId && sl.BatchId == batch.Id);
+
+                    if (stockLot == null)
+                    {
+                        stockLot = new StockLot
+                        {
+                            FacilityId = receipt.FacilityId,
+                            BatchId = batch.Id,
+                            QuantityOnHand = 0,
+                            QuantityReserved = 0
+                        };
+                        _context.StockLots.Add(stockLot);
+                    }
+
+                    var qtyBefore = stockLot.QuantityOnHand;
+                    stockLot.QuantityOnHand += item.Quantity;
+                    var qtyAfter = stockLot.QuantityOnHand;
+
+                    _context.StockMovements.Add(new StockMovement
                     {
                         FacilityId = receipt.FacilityId,
+                        ProductId = item.ProductId,
                         BatchId = batch.Id,
-                        QuantityOnHand = 0,
-                        QuantityReserved = 0
-                    };
-                    _context.StockLots.Add(stockLot);
+                        MovementType = MovementType.Receipt,
+                        QuantityChange = item.Quantity,
+                        QuantityBefore = qtyBefore,
+                        QuantityAfter = qtyAfter,
+                        DocumentType = DocType,
+                        DocumentId = receipt.Id,
+                        DocumentCode = receipt.Code,
+                        CreatedById = _currentUser.UserId!,
+                        CreatedAt = now,
+                        Note = cleanNote ?? receipt.Note ?? "Supplier receipt approved"
+                    });
                 }
 
-                var qtyBefore = stockLot.QuantityOnHand;
-                stockLot.QuantityOnHand += item.Quantity;
-                var qtyAfter = stockLot.QuantityOnHand;
+                receipt.Status = DocumentStatus.Completed;
+                receipt.ApprovedById = _currentUser.UserId;
+                receipt.ApprovedAt = now;
 
-                _context.StockMovements.Add(new StockMovement
+                _context.DocumentStatusLogs.Add(new DocumentStatusLog
                 {
-                    FacilityId = receipt.FacilityId,
-                    ProductId = item.ProductId,
-                    BatchId = batch.Id,
-                    MovementType = MovementType.Receipt,
-                    QuantityChange = item.Quantity,
-                    QuantityBefore = qtyBefore,
-                    QuantityAfter = qtyAfter,
                     DocumentType = DocType,
                     DocumentId = receipt.Id,
-                    DocumentCode = receipt.Code,
-                    CreatedById = _currentUser.UserId!,
-                    CreatedAt = now,
-                    Note = cleanNote ?? receipt.Note ?? "Supplier receipt approved"
+                    FromStatus = DocumentStatus.PendingApproval.ToString(),
+                    ToStatus = DocumentStatus.Completed.ToString(),
+                    ChangedById = _currentUser.UserId!,
+                    ChangedAt = now,
+                    Note = cleanNote ?? "Approved by Facility Manager."
                 });
+
+                _context.AuditLogs.Add(new AuditLog
+                {
+                    UserId = _currentUser.UserId,
+                    Action = "Approve",
+                    EntityName = nameof(StockReceipt),
+                    EntityId = receipt.Id.ToString(),
+                    Details = $"Approved receipt {receipt.Code} ({receipt.Items.Count} item(s){(hasException ? ", with <2/3 shelf-life exception" : "")}).",
+                    CreatedAt = now
+                });
+
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                TempData["Success"] = $"Receipt '{receipt.Code}' approved and stock lots updated.";
+                return RedirectToAction(nameof(Details), new { id });
             }
-
-            receipt.Status = DocumentStatus.Completed;
-            receipt.ApprovedById = _currentUser.UserId;
-            receipt.ApprovedAt = now;
-
-            _context.DocumentStatusLogs.Add(new DocumentStatusLog
+            catch (DbUpdateConcurrencyException)
             {
-                DocumentType = DocType,
-                DocumentId = receipt.Id,
-                FromStatus = DocumentStatus.PendingApproval.ToString(),
-                ToStatus = DocumentStatus.Completed.ToString(),
-                ChangedById = _currentUser.UserId!,
-                ChangedAt = now,
-                Note = cleanNote ?? "Approved by Facility Manager."
-            });
-
-            _context.AuditLogs.Add(new AuditLog
-            {
-                UserId = _currentUser.UserId,
-                Action = "Approve",
-                EntityName = nameof(StockReceipt),
-                EntityId = receipt.Id.ToString(),
-                Details = $"Approved receipt {receipt.Code} ({receipt.Items.Count} item(s){(hasException ? ", with <2/3 shelf-life exception" : "")}).",
-                CreatedAt = now
-            });
-
-            await _context.SaveChangesAsync();
-            await tx.CommitAsync();
-
-            TempData["Success"] = $"Receipt '{receipt.Code}' approved and stock lots updated.";
-            return RedirectToAction(nameof(Details), new { id });
+                await tx.RollbackAsync();
+                TempData["Error"] = "Concurrency conflict: One or more stock lots were modified concurrently while approving this receipt. Please review and try again.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
         }
 
         [HttpPost, ValidateAntiForgeryToken]

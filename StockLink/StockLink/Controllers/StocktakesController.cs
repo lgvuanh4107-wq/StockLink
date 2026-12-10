@@ -781,6 +781,13 @@ namespace StockLink.Controllers
                         return RedirectToAction(nameof(Details), new { id });
                     }
 
+                    if (lot.QuantityOnHand != item.BookQuantity)
+                    {
+                        await tx.RollbackAsync();
+                        TempData["Error"] = $"Cannot approve: Book stock for '{item.Product?.Code}' batch '{item.Batch?.BatchNumber}' changed from {item.BookQuantity:N0} to {lot.QuantityOnHand:N0} after this stocktake snapshot was created. Please create a new stocktake.";
+                        return RedirectToAction(nameof(Details), new { id });
+                    }
+
                     if (item.CountedQuantity < lot.QuantityReserved)
                     {
                         await tx.RollbackAsync();
