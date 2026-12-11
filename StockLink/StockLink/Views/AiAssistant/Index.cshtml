@@ -20,7 +20,7 @@
                     <div class="input-group mb-3">
                         <input type="text" class="form-control" id="aiQuestion" name="q" maxlength="500" value="@Model.Question"
                                placeholder="e.g. Which products are critically low or out of stock?" autocomplete="off" />
-                        <button type="submit" class="btn btn-primary">Ask Assistant</button>
+                        <button type="submit" class="btn btn-primary" id="aiSubmitBtn">Ask Assistant</button>
                     </div>
                 </form>
                 <div class="small text-muted mb-2">Try a sample question:</div>
@@ -33,6 +33,16 @@
             </div>
         </div>
 
+        <div id="aiLoadingBox" class="card shadow-sm mb-4 d-none" aria-live="polite">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                <span class="text-muted fw-medium">Analyzing live inventory data...</span>
+            </div>
+        </div>
+
+        <div id="aiErrorBox" class="alert alert-danger shadow-sm mb-4 d-none" role="alert"></div>
+
+        <div id="aiResultContainer" data-scoped="@(Model.IsScoped ? "true" : "false")">
         @if (Model.Result != null)
         {
             var res = Model.Result;
@@ -143,12 +153,13 @@
                 </div>
             </div>
         }
+        </div>
     </div>
 
     <div class="col-lg-4">
         <div class="card shadow-sm">
             <div class="card-header fw-bold">Recent Queries</div>
-            <ul class="list-group list-group-flush">
+            <ul class="list-group list-group-flush" id="aiHistoryList">
                 @foreach (var h in Model.History)
                 {
                     <li class="list-group-item">
@@ -161,7 +172,7 @@
                 }
                 @if (!Model.History.Any())
                 {
-                    <li class="list-group-item text-muted small">No queries yet.</li>
+                    <li class="list-group-item text-muted small" id="aiHistoryEmpty">No queries yet.</li>
                 }
             </ul>
         </div>
@@ -170,12 +181,245 @@
 
 @section Scripts {
     <script>
-        document.querySelectorAll('.ai-chip').forEach(function (el) {
-            el.addEventListener('click', function (e) {
+        (function () {
+            const form = document.getElementById('aiForm');
+            const input = document.getElementById('aiQuestion');
+            const submitBtn = document.getElementById('aiSubmitBtn');
+            const loadingBox = document.getElementById('aiLoadingBox');
+            const errorBox = document.getElementById('aiErrorBox');
+            const resultContainer = document.getElementById('aiResultContainer');
+            const historyList = document.getElementById('aiHistoryList');
+            const isScoped = resultContainer && resultContainer.getAttribute('data-scoped') === 'true';
+            let inFlight = false;
+
+            function pad2(n) {
+                return n < 10 ? '0' + n : '' + n;
+            }
+
+            function formatUtcPlus7(isoUtc) {
+                const parsed = isoUtc ? new Date(isoUtc) : new Date();
+                const base = isNaN(parsed.getTime()) ? new Date() : parsed;
+                const vn = new Date(base.getTime() + 7 * 60 * 60 * 1000);
+                return vn.getUTCFullYear() + '-' +
+                    pad2(vn.getUTCMonth() + 1) + '-' +
+                    pad2(vn.getUTCDate()) + ' ' +
+                    pad2(vn.getUTCHours()) + ':' +
+                    pad2(vn.getUTCMinutes());
+            }
+
+            function showError(message) {
+                if (!errorBox) return;
+                errorBox.textContent = message;
+                errorBox.classList.remove('d-none');
+            }
+
+            function hideError() {
+                if (!errorBox) return;
+                errorBox.textContent = '';
+                errorBox.classList.add('d-none');
+            }
+
+            function setLoading(loading) {
+                inFlight = loading;
+                if (submitBtn) {
+                    submitBtn.disabled = loading;
+                }
+                if (loadingBox) {
+                    loadingBox.classList.toggle('d-none', !loading);
+                }
+            }
+
+            function renderAnswer(data) {
+                if (!resultContainer) return;
+
+                const question = data.question ?? data.Question ?? '';
+                const category = data.category ?? data.Category ?? 'GroundedRAG';
+                const isSuccess = (data.isSuccess ?? data.IsSuccess) !== false;
+                const scopeLabel = data.scopeLabel ?? data.ScopeLabel ?? '';
+                const summaryHtml = data.summaryHtml ?? data.SummaryHtml ?? '';
+                const summaryMarkdown = data.summaryMarkdown ?? data.SummaryMarkdown ?? '';
+                const actionLabel = data.suggestedActionLabel ?? data.SuggestedActionLabel ?? '';
+                const actionUrl = data.suggestedActionUrl ?? data.SuggestedActionUrl ?? '';
+
+                const card = document.createElement('div');
+                card.className = 'card shadow-sm mb-4' + (isSuccess ? '' : ' border-warning');
+
+                const header = document.createElement('div');
+                header.className = 'card-header d-flex flex-wrap justify-content-between align-items-center gap-2';
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'fw-bold';
+                titleSpan.textContent = 'Answer';
+
+                const badgesWrap = document.createElement('span');
+                badgesWrap.className = 'd-flex gap-2';
+
+                const categoryBadge = document.createElement('span');
+                categoryBadge.className = 'badge bg-light text-dark border';
+                categoryBadge.textContent = category;
+
+                const scopeBadge = document.createElement('span');
+                scopeBadge.className = 'badge ' + (isScoped ? 'bg-warning text-dark' : 'bg-success');
+                scopeBadge.textContent = scopeLabel;
+
+                badgesWrap.appendChild(categoryBadge);
+                if (scopeLabel) {
+                    badgesWrap.appendChild(scopeBadge);
+                }
+
+                header.appendChild(titleSpan);
+                header.appendChild(badgesWrap);
+
+                const body = document.createElement('div');
+                body.className = 'card-body';
+
+                const questionDiv = document.createElement('div');
+                questionDiv.className = 'text-muted small mb-2';
+                questionDiv.textContent = '“' + question + '”';
+                body.appendChild(questionDiv);
+
+                if (summaryHtml) {
+                    const richDiv = document.createElement('div');
+                    richDiv.className = 'fs-6 mb-3 ai-rich';
+                    richDiv.innerHTML = summaryHtml;
+                    body.appendChild(richDiv);
+                } else {
+                    const p = document.createElement('p');
+                    p.className = 'fs-6 mb-3';
+                    p.textContent = summaryMarkdown;
+                    body.appendChild(p);
+                }
+
+                if (actionUrl && actionUrl.startsWith('/')) {
+                    const actionsDiv = document.createElement('div');
+                    actionsDiv.className = 'd-flex flex-wrap gap-2';
+
+                    const actionBtn = document.createElement('a');
+                    actionBtn.href = actionUrl;
+                    actionBtn.className = 'btn btn-sm btn-primary';
+                    actionBtn.textContent = actionLabel || 'Open Action';
+
+                    actionsDiv.appendChild(actionBtn);
+                    body.appendChild(actionsDiv);
+                }
+
+                card.appendChild(header);
+                card.appendChild(body);
+
+                resultContainer.innerHTML = '';
+                resultContainer.appendChild(card);
+            }
+
+            function prependHistory(data) {
+                if (!historyList) return;
+
+                const emptyItem = document.getElementById('aiHistoryEmpty');
+                if (emptyItem) {
+                    emptyItem.remove();
+                }
+
+                const question = data.question ?? data.Question ?? '';
+                const category = data.category ?? data.Category ?? 'GroundedRAG';
+                const isSuccess = (data.isSuccess ?? data.IsSuccess) !== false;
+                const timestampUtc = data.timestampUtc ?? data.TimestampUtc ?? null;
+
+                const li = document.createElement('li');
+                li.className = 'list-group-item';
+
+                const link = document.createElement('a');
+                link.href = '#';
+                link.className = 'ai-chip text-decoration-none';
+                link.setAttribute('data-q', question);
+                link.textContent = question;
+
+                const meta = document.createElement('div');
+                meta.className = 'small text-muted';
+
+                const badge = document.createElement('span');
+                badge.className = 'badge ' + (isSuccess ? 'bg-light text-dark border' : 'bg-warning text-dark');
+                badge.textContent = category;
+
+                meta.appendChild(badge);
+                meta.appendChild(document.createTextNode(' ' + formatUtcPlus7(timestampUtc)));
+
+                li.appendChild(link);
+                li.appendChild(meta);
+
+                historyList.insertBefore(li, historyList.firstChild);
+
+                while (historyList.children.length > 8) {
+                    historyList.removeChild(historyList.lastElementChild);
+                }
+            }
+
+            async function submitQuestion(rawQuestion) {
+                if (inFlight) return;
+
+                const question = (rawQuestion || '').trim();
+                if (!question) {
+                    showError('Please enter an inventory question.');
+                    if (input) input.focus();
+                    return;
+                }
+
+                hideError();
+                setLoading(true);
+
+                try {
+                    const response = await fetch('/api/ai/ask', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ question: question })
+                    });
+
+                    if (!response.ok) {
+                        let serverMsg = '';
+                        try {
+                            const errJson = await response.json();
+                            serverMsg = errJson.error || errJson.title || '';
+                        } catch (_) { }
+
+                        if (response.status === 401) {
+                            showError('Your session has expired. Please sign in again.');
+                        } else if (response.status === 403) {
+                            showError('You do not have permission to access the AI Inventory Assistant.');
+                        } else {
+                            showError(serverMsg || ('Request failed (HTTP ' + response.status + '). Please try again.'));
+                        }
+                        return;
+                    }
+
+                    const data = await response.json();
+                    renderAnswer(data);
+                    prependHistory(data);
+                } catch (_) {
+                    showError('Network error while contacting the AI Assistant. Please check your connection and try again.');
+                } finally {
+                    setLoading(false);
+                }
+            }
+
+            if (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    submitQuestion(input ? input.value : '');
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                const chip = e.target.closest('.ai-chip');
+                if (!chip) return;
                 e.preventDefault();
-                document.getElementById('aiQuestion').value = el.getAttribute('data-q');
-                document.getElementById('aiForm').submit();
+                const q = chip.getAttribute('data-q') || '';
+                if (input) {
+                    input.value = q;
+                }
+                submitQuestion(q);
             });
-        });
+        })();
     </script>
 }

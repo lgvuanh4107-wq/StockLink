@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi.Models;
 using StockLink.Data;
 using StockLink.Models;
 using StockLink.Services;
@@ -21,6 +22,48 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromHours(2);
     options.SlidingExpiration = true;
+
+    var defaultOnRedirectToLogin = options.Events.OnRedirectToLogin;
+    options.Events.OnRedirectToLogin = async ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api"))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync("{\"error\":\"Unauthorized\"}");
+            return;
+        }
+
+        if (defaultOnRedirectToLogin is not null)
+        {
+            await defaultOnRedirectToLogin(ctx);
+        }
+        else
+        {
+            ctx.Response.Redirect(ctx.RedirectUri);
+        }
+    };
+
+    var defaultOnRedirectToAccessDenied = options.Events.OnRedirectToAccessDenied;
+    options.Events.OnRedirectToAccessDenied = async ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api"))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync("{\"error\":\"Forbidden\"}");
+            return;
+        }
+
+        if (defaultOnRedirectToAccessDenied is not null)
+        {
+            await defaultOnRedirectToAccessDenied(ctx);
+        }
+        else
+        {
+            ctx.Response.Redirect(ctx.RedirectUri);
+        }
+    };
 });
 
 // 3. Role & Facility-Based Security Services and Authorization Policies
@@ -54,8 +97,40 @@ builder.Services.AddAuthorization(options =>
             AppRoles.Accountant));
 });
 
-// 4. MVC (English-only)
+// 4. MVC & Swagger/OpenAPI (English-only)
 builder.Services.AddControllersWithViews();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "StockLink Supply Chain & Inventory API",
+        Version = "v1"
+    });
+
+    options.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
+    {
+        Description = "POS API Key authentication via X-Api-Key header.",
+        Name = "X-Api-Key",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.ApiKey
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "ApiKey"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
 
 var app = builder.Build();
 
@@ -65,7 +140,12 @@ using (var scope = app.Services.CreateScope())
     await DbSeeder.SeedAsync(scope.ServiceProvider);
 }
 
-if (!app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+else
 {
     app.UseHsts();
 }
