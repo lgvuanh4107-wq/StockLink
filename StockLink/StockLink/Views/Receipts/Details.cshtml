@@ -23,6 +23,8 @@
         StorageType.Frozen => "bg-primary",
         _ => "bg-secondary"
     };
+
+    var canPrintBatchLabels = r.Status == DocumentStatus.Completed && Model.Lines.Any();
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
@@ -43,6 +45,12 @@
                   onsubmit="return confirm('Submit receipt @r.Code for Facility Manager approval?');">
                 <button type="submit" class="btn btn-primary">Submit for Approval</button>
             </form>
+        }
+        @if (canPrintBatchLabels)
+        {
+            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#batchQrModal">
+                Print Batch QR Labels
+            </button>
         }
         <a asp-action="Index" class="btn btn-outline-secondary">Back to Receipts</a>
     </div>
@@ -279,3 +287,307 @@
         </div>
     </div>
 </div>
+
+
+@if (canPrintBatchLabels)
+{
+    <!-- Batch QR Labels Modal (Completed receipts only) -->
+    <div class="modal fade" id="batchQrModal" tabindex="-1" aria-labelledby="batchQrModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title fw-bold" id="batchQrModalLabel">Batch QR Labels &mdash; @r.Code</h5>
+                        <small class="text-muted">
+                            @Model.Lines.Count label(s) &bull; Internal format <span class="font-monospace">SL|&lt;ProductCode&gt;|&lt;BatchNumber&gt;</span>
+                        </small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="batchQrLibError" class="alert alert-danger d-none" role="alert">
+                        The QR library could not be loaded (~/lib/qrcode/qrcode.min.js). Labels cannot be rendered.
+                    </div>
+
+                    <div class="sl-label-grid">
+                        @foreach (var line in Model.Lines)
+                        {
+                            var item = line.Item;
+                            var p = item.Product;
+                            var qrPayload = $"SL|{p?.Code}|{item.BatchNumber}";
+
+                            <div class="sl-label-card">
+                                <div class="sl-label-qr" data-qr-payload="@qrPayload" role="img" aria-label="QR code @qrPayload"></div>
+                                <div class="sl-label-info">
+                                    <div class="sl-label-name">@(p?.Name ?? "-")</div>
+                                    <dl class="sl-label-meta">
+                                        <dt>Product</dt>
+                                        <dd class="font-monospace">@(p?.Code ?? "-")</dd>
+                                        <dt>Batch</dt>
+                                        <dd class="font-monospace fw-bold">@item.BatchNumber</dd>
+                                        <dt>Expiry</dt>
+                                        <dd class="font-monospace fw-bold">@item.ExpiryDate.ToString("yyyy-MM-dd")</dd>
+                                        <dt>Qty Rcvd</dt>
+                                        <dd>@item.Quantity.ToString("N0") @p?.Unit</dd>
+                                        <dt>Receipt</dt>
+                                        <dd class="font-monospace">@r.Code</dd>
+                                    </dl>
+                                    <div class="sl-label-payload font-monospace">@qrPayload</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="batchQrPrintBtn">Print Labels</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* ---- Batch QR label cards (screen) ---- */
+        #batchQrModal .sl-label-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 0.75rem;
+        }
+
+        #batchQrModal .sl-label-card {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.6rem;
+            border: 1px dashed #adb5bd;
+            border-radius: 0.375rem;
+            background: #fff;
+            color: #000;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        #batchQrModal .sl-label-qr {
+            flex: 0 0 auto;
+            width: 120px;
+            height: 120px;
+            background: #fff;
+        }
+
+        #batchQrModal .sl-label-qr canvas,
+        #batchQrModal .sl-label-qr img {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        #batchQrModal .sl-label-info {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        #batchQrModal .sl-label-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+            line-height: 1.2;
+            margin-bottom: 0.25rem;
+            overflow-wrap: anywhere;
+        }
+
+        #batchQrModal .sl-label-meta {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            column-gap: 0.5rem;
+            row-gap: 0.05rem;
+            margin: 0;
+            font-size: 0.8rem;
+            line-height: 1.3;
+        }
+
+        #batchQrModal .sl-label-meta dt {
+            font-weight: 400;
+            color: #495057;
+        }
+
+        #batchQrModal .sl-label-meta dd {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        #batchQrModal .sl-label-payload {
+            margin-top: 0.25rem;
+            font-size: 0.7rem;
+            color: #6c757d;
+            overflow-wrap: anywhere;
+        }
+
+        /* ---- Print: only the label grid, only while printing labels ---- */
+        @@media print {
+            @@page {
+                size: A4;
+                margin: 10mm;
+            }
+
+            body.sl-print-labels {
+                background: #fff !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            body.sl-print-labels > *:not(#batchQrModal) {
+                display: none !important;
+            }
+
+            body.sl-print-labels #batchQrModal {
+                position: static !important;
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                opacity: 1 !important;
+                background: #fff !important;
+            }
+
+            body.sl-print-labels #batchQrModal .modal-dialog {
+                max-width: none !important;
+                width: 100% !important;
+                height: auto !important;
+                margin: 0 !important;
+                transform: none !important;
+            }
+
+            body.sl-print-labels #batchQrModal .modal-content {
+                border: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                max-height: none !important;
+                overflow: visible !important;
+            }
+
+            body.sl-print-labels #batchQrModal .modal-header,
+            body.sl-print-labels #batchQrModal .modal-footer,
+            body.sl-print-labels #batchQrModal .alert {
+                display: none !important;
+            }
+
+            body.sl-print-labels #batchQrModal .modal-body {
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+
+            body.sl-print-labels #batchQrModal .sl-label-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 4mm;
+            }
+
+            body.sl-print-labels #batchQrModal .sl-label-card {
+                border: 1px dashed #666;
+                border-radius: 0;
+                padding: 3mm;
+                gap: 3mm;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            body.sl-print-labels #batchQrModal .sl-label-qr {
+                width: 32mm;
+                height: 32mm;
+            }
+
+            body.sl-print-labels #batchQrModal .sl-label-meta dt,
+            body.sl-print-labels #batchQrModal .sl-label-payload {
+                color: #000 !important;
+            }
+        }
+    </style>
+}
+
+@section Scripts {
+    @if (canPrintBatchLabels)
+    {
+        <script src="~/lib/qrcode/qrcode.min.js" asp-append-version="true"></script>
+        <script>
+            (function () {
+                'use strict';
+
+                var modalEl = document.getElementById('batchQrModal');
+                if (!modalEl) {
+                    return;
+                }
+
+                // Move the modal to <body> so print CSS can hide every other top-level element.
+                if (modalEl.parentElement !== document.body) {
+                    document.body.appendChild(modalEl);
+                }
+
+                var printBtn = document.getElementById('batchQrPrintBtn');
+                var libError = document.getElementById('batchQrLibError');
+                var rendered = false;
+
+                function renderQrCodes() {
+                    if (rendered) {
+                        return true;
+                    }
+
+                    if (typeof window.QRCode !== 'function') {
+                        if (libError) { libError.classList.remove('d-none'); }
+                        if (printBtn) { printBtn.disabled = true; }
+                        return false;
+                    }
+
+                    var targets = modalEl.querySelectorAll('[data-qr-payload]');
+                    Array.prototype.forEach.call(targets, function (el) {
+                        var payload = el.getAttribute('data-qr-payload') || '';
+                        el.innerHTML = '';
+                        try {
+                            // Render at high resolution, then scale down via CSS for crisp printing.
+                            new window.QRCode(el, {
+                                text: payload,
+                                width: 512,
+                                height: 512,
+                                colorDark: '#000000',
+                                colorLight: '#ffffff',
+                                correctLevel: window.QRCode.CorrectLevel.M
+                            });
+                        } catch (e) {
+                            el.innerHTML = '<div class="small text-danger">QR render failed</div>';
+                            if (window.console) { console.error('Batch QR render failed for', payload, e); }
+                        }
+                    });
+
+                    rendered = true;
+                    return true;
+                }
+
+                function enterPrintMode() {
+                    document.body.classList.add('sl-print-labels');
+                }
+
+                function exitPrintMode() {
+                    document.body.classList.remove('sl-print-labels');
+                }
+
+                modalEl.addEventListener('show.bs.modal', renderQrCodes);
+
+                if (printBtn) {
+                    printBtn.addEventListener('click', function () {
+                        if (!renderQrCodes()) {
+                            return;
+                        }
+                        enterPrintMode();
+                        // Give QRCode.js a moment to swap its canvas for the PNG image.
+                        setTimeout(function () { window.print(); }, 150);
+                    });
+                }
+
+                // Also support Ctrl+P while the modal is open.
+                window.addEventListener('beforeprint', function () {
+                    if (modalEl.classList.contains('show') && renderQrCodes()) {
+                        enterPrintMode();
+                    }
+                });
+                window.addEventListener('afterprint', exitPrintMode);
+            })();
+        </script>
+    }
+}

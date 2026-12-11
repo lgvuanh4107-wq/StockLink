@@ -21,23 +21,127 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - StockLink</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/png" href="~/images/stocklink-logo.png" />
+    <link rel="icon" type="image/jpeg" href="~/images/stocklink-logo.jpeg" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        :root {
+            --bs-body-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --bs-font-monospace: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        body {
+            font-family: var(--bs-body-font-family);
+        }
+
+        .font-monospace, code, kbd, pre, samp {
+            font-family: var(--bs-font-monospace) !important;
+        }
+
+        .sl-navbar {
+            background: linear-gradient(180deg, #141821 0%, #11141a 100%);
+            border-bottom: 1px solid rgba(203, 176, 140, 0.28);
+            box-shadow: 0 1px 0 rgba(241, 245, 249, 0.05), 0 8px 24px rgba(8, 10, 14, 0.32);
+            padding-top: 0.58rem;
+            padding-bottom: 0.58rem;
+        }
+
+        .sl-logo-box {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: linear-gradient(145deg, #1b202b 0%, #11141a 100%);
+            border: 1px solid #2a3140;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(241, 245, 249, 0.14);
+            transition: border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .sl-brand:hover .sl-logo-box {
+            border-color: rgba(203, 176, 140, 0.65);
+            box-shadow: 0 3px 12px rgba(203, 176, 140, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+
+        .sl-brand-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transform: scale(1.22);
+            transform-origin: center;
+        }
+
+        .sl-brand-fallback {
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at 30% 25%, #232a38 0%, #11141a 100%);
+        }
+
+        .sl-brand-wordmark {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 800;
+            font-size: 1.2rem;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+            white-space: nowrap;
+            background: linear-gradient(118deg, #ffffff 0%, #e2e8f0 46%, #cbb08c 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: #f1f5f9;
+        }
+
+        .sl-main-wrap {
+            flex: 1 0 auto;
+        }
+    </style>
 </head>
 <body>
     <header>
         <nav class="navbar navbar-expand-lg navbar-dark sl-navbar">
-            <div class="container-fluid px-lg-4">
-                <a class="navbar-brand fw-bold" asp-controller="Home" asp-action="Index">
-                    <span class="sl-logo">SL</span>StockLink
+            <div class="container-xl">
+                <a class="navbar-brand sl-brand" asp-controller="Home" asp-action="Index">
+                    <span class="sl-logo-box">
+                        <img src="~/images/stocklink-logo.png" alt="StockLink" class="sl-brand-img" onerror="if(!this.dataset.triedJpeg){this.dataset.triedJpeg='1';this.src='/images/stocklink-logo.jpeg';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}" />
+                        <span class="sl-brand-fallback" style="display:none;" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <linearGradient id="slPlatGrad" x1="2" y1="2" x2="14" y2="14" gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#F8FAFC" />
+                                        <stop offset="100%" stop-color="#94A3B8" />
+                                    </linearGradient>
+                                    <linearGradient id="slChampGrad" x1="8" y1="7" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#E2C9A6" />
+                                        <stop offset="55%" stop-color="#CBB08C" />
+                                        <stop offset="100%" stop-color="#876946" />
+                                    </linearGradient>
+                                </defs>
+                                <path d="M7.5 3.2L12.5 6.1V11.8L7.5 8.9V3.2Z" fill="url(#slPlatGrad)" opacity="0.92" />
+                                <path d="M7.5 3.2L2.8 6.1V11.8L7.5 8.9V3.2Z" fill="#CBD5E1" opacity="0.68" />
+                                <path d="M16.5 12.2L21.2 15.1V20.8L16.5 17.9V12.2Z" fill="url(#slPlatGrad)" opacity="0.88" />
+                                <path d="M15.8 6.8C13.6 5.5 9.8 6.3 9.8 8.9C9.8 11.9 14.2 12.1 14.2 15.1C14.2 17.7 10.4 18.5 8.2 17.2" stroke="url(#slChampGrad)" stroke-width="2.4" stroke-linecap="round" />
+                            </svg>
+                        </span>
+                    </span>
+                    <span class="sl-brand-wordmark">StockLink</span>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <button class="navbar-toggler sl-navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="mainNav">
                     @if (CurrentUser.IsAuthenticated)
                     {
-                        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <ul class="navbar-nav me-auto mb-2 mb-lg-0 align-items-lg-center gap-lg-1">
                             <li class="nav-item">
                                 <a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">Dashboard</a>
                             </li>
@@ -49,7 +153,10 @@
                             {
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle @Active("Receipts", "Issues", "Transfers", "Stocktakes")" href="#" id="operationsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        Operations
+                                        <span>Operations</span>
+                                        <svg class="sl-nav-caret" width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                                            <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
                                     </a>
                                     <ul class="dropdown-menu" aria-labelledby="operationsDropdown">
                                         <li><a class="dropdown-item" asp-controller="Receipts" asp-action="Index">Receipts</a></li>
@@ -70,7 +177,10 @@
                             @if (CurrentUser.IsAuthenticated && !CurrentUser.IsSystemAdmin)
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link @Active("AiAssistant")" asp-controller="AiAssistant" asp-action="Index">✨ AI Assistant <span class="badge bg-info text-dark align-middle">AI</span></a>
+                                    <a class="nav-link sl-nav-ai @Active("AiAssistant")" asp-controller="AiAssistant" asp-action="Index">
+                                        <span>AI Assistant</span>
+                                        <span class="badge sl-nav-badge-ai">AI</span>
+                                    </a>
                                 </li>
                             }
 
@@ -78,7 +188,10 @@
                             {
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle @Active("Products", "Categories", "Facilities", "Suppliers", "Settings")" href="#" id="masterDataDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        Master Data
+                                        <span>Master Data</span>
+                                        <svg class="sl-nav-caret" width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                                            <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
                                     </a>
                                     <ul class="dropdown-menu" aria-labelledby="masterDataDropdown">
                                         <li><a class="dropdown-item" asp-controller="Products" asp-action="Index">Products</a></li>
@@ -105,19 +218,19 @@
                             }
                         </ul>
 
-                        <div class="d-flex flex-wrap align-items-center gap-2 text-white">
-                            <span class="fw-semibold">@CurrentUser.FullName</span>
-                            <span class="badge bg-light text-primary">@CurrentUser.Role</span>
-                            <span class="badge bg-info text-dark">@(CurrentUser.FacilityName ?? "Chain-Wide")</span>
-                            <form asp-controller="Account" asp-action="Logout" method="post" class="mb-0 ms-1">
-                                <button type="submit" class="btn btn-sm btn-outline-light">Logout</button>
+                        <div class="sl-nav-identity d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0">
+                            <span class="sl-nav-pill sl-nav-pill-user">@CurrentUser.FullName</span>
+                            <span class="badge sl-nav-pill sl-nav-pill-role">@CurrentUser.Role</span>
+                            <span class="badge sl-nav-pill sl-nav-pill-scope">@(CurrentUser.FacilityName ?? "Chain-Wide")</span>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="mb-0 ms-lg-1">
+                                <button type="submit" class="btn btn-sm btn-outline-light sl-btn-logout">Logout</button>
                             </form>
                         </div>
                     }
                     else
                     {
-                        <ul class="navbar-nav ms-auto">
-                            <li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="Login">Sign In</a></li>
+                        <ul class="navbar-nav ms-auto align-items-lg-center">
+                            <li class="nav-item"><a class="nav-link @Active("Account")" asp-controller="Account" asp-action="Login">Sign In</a></li>
                         </ul>
                     }
                 </div>
@@ -125,7 +238,7 @@
         </nav>
     </header>
 
-    <div class="container py-4">
+    <div class="container-xl sl-main-wrap py-4">
         <main role="main">
             @if (TempData["Success"] is string msg)
             {
@@ -145,8 +258,11 @@
         </main>
     </div>
 
-    <footer class="footer text-center">
-        StockLink &copy; @DateTime.Now.Year - Retail Supply Chain &amp; Inventory Management System
+    <footer class="footer sl-footer">
+        <div class="container-xl d-flex flex-column flex-sm-row justify-content-between align-items-center gap-1">
+            <span class="sl-footer-brand">StockLink &copy; @DateTime.Now.Year</span>
+            <span class="sl-footer-meta">Retail Supply Chain &amp; Inventory Management</span>
+        </div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

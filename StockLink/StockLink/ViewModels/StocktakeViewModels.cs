@@ -19,6 +19,7 @@ namespace StockLink.ViewModels
         public string ProductName { get; set; } = string.Empty;
         public string Unit { get; set; } = string.Empty;
         public string BatchNumber { get; set; } = string.Empty;
+        public string? Barcode { get; set; }
         public DateOnly ExpiryDate { get; set; }
         public decimal UnitCost { get; set; }
         public int BookQuantity { get; set; }
@@ -31,6 +32,7 @@ namespace StockLink.ViewModels
     public class StocktakeEditCountViewModel
     {
         public int StocktakeId { get; set; }
+        public int FacilityId { get; set; }
         public string Code { get; set; } = string.Empty;
         public string FacilityName { get; set; } = string.Empty;
         public string CategoryScope { get; set; } = "All Categories";

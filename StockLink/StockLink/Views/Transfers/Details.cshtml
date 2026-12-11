@@ -241,6 +241,54 @@
             <h5 class="mb-0 fw-bold text-success">Confirm Inbound Receipt at @o.ToFacility?.Code</h5>
             <small class="text-muted">If received quantity is less than shipped quantity, enter a discrepancy reason (shortage will be logged as TransitLoss).</small>
         </div>
+
+        <!-- Scan Batch QR to Receive (outside the form so Enter in the quick-scan box never submits the receipt) -->
+        <div class="border-bottom px-3 py-2 bg-light">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <button class="btn btn-link text-decoration-none fw-semibold p-0" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#recvScanPanel"
+                        aria-expanded="true" aria-controls="recvScanPanel">
+                    Scan Batch QR to Receive
+                </button>
+                <button type="button" id="recvScanResetBtn" class="btn btn-sm btn-outline-secondary"
+                        title="Set every Received Qty to 0 so each scanned unit counts +1">
+                    Reset Received Qty to 0 (scan mode)
+                </button>
+            </div>
+            <div id="recvScanPanel" class="collapse show">
+                <div class="row g-3 pt-2 pb-1">
+                    <div class="col-md-5">
+                        <div class="d-flex gap-2 mb-2">
+                            <button type="button" id="recvScanStartBtn" class="btn btn-sm btn-success">Start Camera</button>
+                            <button type="button" id="recvScanStopBtn" class="btn btn-sm btn-outline-danger" disabled>Stop Camera</button>
+                        </div>
+                        <div class="sl-recv-viewfinder-wrap">
+                            <div id="recvScanViewfinder"></div>
+                            <div class="sl-recv-viewfinder-placeholder small text-muted">
+                                Camera is off. Press <strong>Start Camera</strong> to scan incoming batch QR labels.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <label for="recvQuickScanInput" class="form-label small fw-semibold mb-1">Quick Scan (USB scanner or type code + Enter)</label>
+                        <div class="input-group input-group-sm mb-2">
+                            <input type="text" id="recvQuickScanInput" class="form-control font-monospace"
+                                   placeholder="SL|PRODUCT|BATCH, product code, batch number or barcode"
+                                   autocomplete="off" autocapitalize="off" spellcheck="false" />
+                            <button type="button" id="recvQuickScanBtn" class="btn btn-outline-success">Add +1</button>
+                        </div>
+                        <div id="recvScanStatus" class="alert alert-secondary py-2 mb-2 small" role="status" aria-live="polite">
+                            Ready to scan.
+                        </div>
+                        <div class="small text-muted">
+                            Received Qty starts pre-filled with the Shipped Qty. To count by scanning, press
+                            <strong>Reset Received Qty to 0</strong> first &mdash; each scan then adds +1 (never above Shipped Qty).
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <form asp-action="Receive" method="post" onsubmit="return confirm('Confirm receipt of transfer @o.Code and add received quantities to @o.ToFacility?.Code stock?');">
             <input type="hidden" name="OrderId" value="@o.Id" />
             <div class="card-body p-0">
@@ -261,7 +309,12 @@
                             {
                                 var item = orderedItems[i];
                                 var shipped = item.ShippedQuantity ?? 0;
-                                <tr class="receive-row">
+                                <tr class="receive-row"
+                                    data-product-code="@(item.Product?.Code ?? string.Empty)"
+                                    data-batch-number="@(item.Batch?.BatchNumber ?? string.Empty)"
+                                    data-barcode="@(item.Product?.Barcode ?? string.Empty)"
+                                    data-product-name="@(item.Product?.Name ?? string.Empty)"
+                                    data-shipped="@shipped">
                                     <td class="ps-3"><strong>@item.Product?.Code</strong> &mdash; @item.Product?.Name</td>
                                     <td class="font-monospace fw-semibold">@item.Batch?.BatchNumber</td>
                                     <td class="font-monospace small">@item.Batch?.ExpiryDate.ToString("yyyy-MM-dd")</td>
@@ -417,6 +470,381 @@
                     qtyInput.addEventListener('input', sync);
                     sync();
                 });
+            })();
+        </script>
+
+        <style>
+            .sl-recv-viewfinder-wrap {
+                position: relative;
+                max-width: 340px;
+                min-height: 180px;
+                border: 2px dashed #ced4da;
+                border-radius: 0.5rem;
+                background: #fff;
+                overflow: hidden;
+            }
+
+            .sl-recv-viewfinder-wrap.is-live {
+                border-style: solid;
+                border-color: #198754;
+                background: #000;
+            }
+
+            #recvScanViewfinder video {
+                display: block;
+                width: 100% !important;
+                height: auto !important;
+            }
+
+            .sl-recv-viewfinder-placeholder {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                padding: 1rem;
+            }
+
+            .sl-recv-viewfinder-wrap.is-live .sl-recv-viewfinder-placeholder {
+                display: none;
+            }
+
+            @@keyframes slRecvHit {
+                0%, 55% { box-shadow: inset 0 0 0 9999px rgba(25, 135, 84, 0.45); }
+                100% { box-shadow: inset 0 0 0 9999px rgba(25, 135, 84, 0); }
+            }
+
+            @@keyframes slRecvCap {
+                0%, 55% { box-shadow: inset 0 0 0 9999px rgba(220, 53, 69, 0.35); }
+                100% { box-shadow: inset 0 0 0 9999px rgba(220, 53, 69, 0); }
+            }
+
+            tr.sl-recv-hit > td { animation: slRecvHit 1.8s ease-out; }
+            tr.sl-recv-cap > td { animation: slRecvCap 1.8s ease-out; }
+
+            tr.sl-recv-ambiguous > td {
+                box-shadow: inset 0 0 0 9999px rgba(255, 193, 7, 0.4) !important;
+                cursor: pointer;
+            }
+
+            tr.sl-recv-ambiguous > td:first-child {
+                border-left: 4px solid #ffc107;
+            }
+        </style>
+
+        <script src="~/lib/html5-qrcode/html5-qrcode.min.js" asp-append-version="true"></script>
+        <script src="~/js/stocklink-scanner.js" asp-append-version="true"></script>
+        <script>
+            (function () {
+                'use strict';
+
+                const Scanner = window.StockLinkScanner;
+                const statusEl = document.getElementById('recvScanStatus');
+
+                function escapeHtml(value) {
+                    return String(value === null || value === undefined ? '' : value)
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                }
+
+                function setStatus(type, html) {
+                    statusEl.className = 'alert alert-' + type + ' py-2 mb-2 small';
+                    statusEl.innerHTML = html;
+                }
+
+                if (!Scanner) {
+                    setStatus('danger', 'Scanner helper (~/js/stocklink-scanner.js) failed to load. Enter Received Qty manually.');
+                    return;
+                }
+
+                const rows = Array.from(document.querySelectorAll('.receive-row'));
+                const tbody = rows.length ? rows[0].parentElement : null;
+                const quickInput = document.getElementById('recvQuickScanInput');
+                const quickBtn = document.getElementById('recvQuickScanBtn');
+                const resetBtn = document.getElementById('recvScanResetBtn');
+                const viewfinderWrap = document.querySelector('.sl-recv-viewfinder-wrap');
+                const panel = document.getElementById('recvScanPanel');
+
+                const norm = (s) => (s === null || s === undefined) ? '' : String(s).trim().toUpperCase();
+
+                // ---------- Row helpers ----------
+
+                function info(tr) {
+                    return {
+                        productCode: tr.dataset.productCode || '',
+                        productName: tr.dataset.productName || '',
+                        batchNumber: tr.dataset.batchNumber || '',
+                        shipped: parseInt(tr.dataset.shipped || '0', 10) || 0
+                    };
+                }
+
+                function qtyInput(tr) {
+                    return tr.querySelector('.recv-qty-input');
+                }
+
+                function getReceived(tr) {
+                    const v = parseInt(qtyInput(tr).value || '0', 10);
+                    return isNaN(v) ? 0 : v;
+                }
+
+                function setReceived(tr, value) {
+                    const input = qtyInput(tr);
+                    input.value = String(value);
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+
+                function flash(tr, cls) {
+                    tr.classList.remove('sl-recv-hit', 'sl-recv-cap');
+                    void tr.offsetWidth; // restart animation
+                    tr.classList.add(cls);
+                }
+
+                function scrollToRow(tr) {
+                    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+
+                // ---------- Ambiguous selection (product code / barcode matching several batches) ----------
+
+                let ambiguousRows = [];
+
+                function clearAmbiguous() {
+                    ambiguousRows.forEach(tr => tr.classList.remove('sl-recv-ambiguous'));
+                    ambiguousRows = [];
+                }
+
+                function markAmbiguous(matches, code) {
+                    clearAmbiguous();
+                    ambiguousRows = matches.slice();
+                    ambiguousRows.forEach(tr => tr.classList.add('sl-recv-ambiguous'));
+                    scrollToRow(ambiguousRows[0]);
+                    const first = info(ambiguousRows[0]);
+                    setStatus('warning',
+                        `<strong>${ambiguousRows.length} batches match</strong> <span class="font-monospace">${escapeHtml(code)}</span> ` +
+                        `(${escapeHtml(first.productCode)} &mdash; ${escapeHtml(first.productName)}). ` +
+                        `Scan the batch QR label, or <strong>tap the correct batch row</strong> highlighted in yellow to add +1. ` +
+                        `<button type="button" class="btn btn-sm btn-outline-dark py-0 ms-1" id="recvScanCancelAmbiguous">Cancel</button>`);
+                    Scanner.playBeep(false);
+                }
+
+                // ---------- Increment with Shipped Qty cap ----------
+
+                function receiveOne(tr, sourceLabel) {
+                    clearAmbiguous();
+                    const d = info(tr);
+                    const current = getReceived(tr);
+                    scrollToRow(tr);
+
+                    if (current >= d.shipped) {
+                        flash(tr, 'sl-recv-cap');
+                        setStatus('warning',
+                            `<strong>Already at Shipped Qty</strong> for ${escapeHtml(d.productCode)} &bull; Batch ` +
+                            `<span class="font-monospace fw-bold">${escapeHtml(d.batchNumber)}</span> ` +
+                            `(${current.toLocaleString('en-US')} / ${d.shipped.toLocaleString('en-US')}). ` +
+                            `Received Qty cannot exceed Shipped Qty &mdash; check for a duplicate scan or an over-shipment.` +
+                            (current === d.shipped && rows.every(r => getReceived(r) === info(r).shipped)
+                                ? ' Tip: press <strong>Reset Received Qty to 0</strong> to count by scanning.'
+                                : ''));
+                        Scanner.playBeep(false);
+                        return;
+                    }
+
+                    const next = current + 1;
+                    setReceived(tr, next);
+                    flash(tr, 'sl-recv-hit');
+                    Scanner.playBeep(true);
+
+                    const remaining = d.shipped - next;
+                    setStatus('success',
+                        `<strong>+1</strong> ${escapeHtml(d.productCode)} &mdash; ${escapeHtml(d.productName)} &bull; Batch ` +
+                        `<span class="font-monospace fw-bold">${escapeHtml(d.batchNumber)}</span> &rarr; Received ` +
+                        `<strong>${next.toLocaleString('en-US')}</strong> / ${d.shipped.toLocaleString('en-US')}` +
+                        (remaining === 0 ? ' <span class="badge bg-success ms-1">Line complete</span>' : ` <span class="text-muted">(${remaining.toLocaleString('en-US')} remaining)</span>`) +
+                        (sourceLabel ? ` <span class="badge bg-light text-dark border ms-1">${escapeHtml(sourceLabel)}</span>` : ''));
+                }
+
+                // ---------- Matching ----------
+
+                function matchRows(parsed) {
+                    if (parsed.isBatchQr) {
+                        const pc = norm(parsed.productCode);
+                        const bn = norm(parsed.batchNumber);
+                        if (pc && bn) {
+                            return rows.filter(tr => norm(tr.dataset.productCode) === pc && norm(tr.dataset.batchNumber) === bn);
+                        }
+                        if (pc) { return rows.filter(tr => norm(tr.dataset.productCode) === pc); }
+                        if (bn) { return rows.filter(tr => norm(tr.dataset.batchNumber) === bn); }
+                        return [];
+                    }
+
+                    const code = norm(parsed.raw);
+                    if (!code) { return []; }
+
+                    const byBatch = rows.filter(tr => norm(tr.dataset.batchNumber) === code);
+                    if (byBatch.length === 1) { return byBatch; }
+
+                    return rows.filter(tr =>
+                        norm(tr.dataset.batchNumber) === code ||
+                        norm(tr.dataset.productCode) === code ||
+                        (tr.dataset.barcode && norm(tr.dataset.barcode) === code));
+                }
+
+                function matchRowsFromLookup(lookup) {
+                    const lots = lookup && (lookup.lots || lookup.Lots);
+                    if (!Array.isArray(lots) || !lots.length) { return []; }
+                    const found = new Set();
+                    lots.forEach(lot => {
+                        const pc = norm(lot.productCode || lot.ProductCode);
+                        const bn = norm(lot.batchNumber || lot.BatchNumber);
+                        rows.forEach(tr => {
+                            if (norm(tr.dataset.productCode) === pc && norm(tr.dataset.batchNumber) === bn) {
+                                found.add(tr);
+                            }
+                        });
+                    });
+                    return rows.filter(tr => found.has(tr));
+                }
+
+                function describeLookup(lookup) {
+                    const lots = lookup && (lookup.lots || lookup.Lots);
+                    if (!Array.isArray(lots) || !lots.length) { return ''; }
+                    const lot = lots[0];
+                    return ` Inventory lookup recognises it as <strong>${escapeHtml(lot.productCode || lot.ProductCode || '')}</strong> ` +
+                        `${escapeHtml(lot.productName || lot.ProductName || '')}, but not as a batch on this transfer.`;
+                }
+
+                // ---------- Scan pipeline ----------
+
+                async function processScan(rawText, sourceLabel) {
+                    const parsed = Scanner.parseCode(rawText);
+                    if (!parsed.raw) { return; }
+
+                    // Live API verification runs in parallel; the transfer lines on this page are the source of truth.
+                    const lookupPromise = Scanner.lookupInventory(parsed.raw);
+                    lookupPromise.then(res => {
+                        if (window.console && console.debug) {
+                            console.debug('[Transfer receive scan] lookup', parsed.raw, res ? `${res.count ?? res.Count ?? 0} lot(s)` : 'no result', res);
+                        }
+                    });
+
+                    let matches = matchRows(parsed);
+                    let lookup = null;
+
+                    if (matches.length === 0) {
+                        setStatus('info', `Verifying <span class="font-monospace">${escapeHtml(parsed.raw)}</span>&hellip;`);
+                        lookup = await lookupPromise;
+                        matches = matchRowsFromLookup(lookup);
+                    }
+
+                    if (matches.length === 0) {
+                        clearAmbiguous();
+                        setStatus('danger',
+                            `<strong>Not part of this transfer:</strong> <span class="font-monospace">${escapeHtml(parsed.raw)}</span>` +
+                            (parsed.isBatchQr && parsed.productCode
+                                ? ` (Product ${escapeHtml(parsed.productCode)}${parsed.batchNumber ? ', Batch ' + escapeHtml(parsed.batchNumber) : ''})`
+                                : '') +
+                            ` does not match any shipped batch line.` + describeLookup(lookup) +
+                            ` Set this item aside and report it to the shipping facility.`);
+                        Scanner.playBeep(false);
+                        return;
+                    }
+
+                    if (matches.length === 1) {
+                        receiveOne(matches[0], sourceLabel);
+                    } else {
+                        markAmbiguous(matches, parsed.raw);
+                    }
+                }
+
+                let queue = Promise.resolve();
+                function enqueueScan(rawText, sourceLabel) {
+                    queue = queue
+                        .then(() => processScan(rawText, sourceLabel))
+                        .catch(err => {
+                            console.error('Receive scan failed:', err);
+                            setStatus('danger', 'Something went wrong while processing the scan. Please try again.');
+                            Scanner.playBeep(false);
+                        });
+                    return queue;
+                }
+
+                // ---------- UI wiring ----------
+
+                if (tbody) {
+                    tbody.addEventListener('click', function (e) {
+                        const tr = e.target.closest('tr.receive-row');
+                        if (tr && tr.classList.contains('sl-recv-ambiguous') &&
+                            !e.target.closest('input, button, a, select, textarea, label')) {
+                            receiveOne(tr, 'Picked');
+                        }
+                    });
+                }
+
+                statusEl.addEventListener('click', function (e) {
+                    if (e.target && e.target.id === 'recvScanCancelAmbiguous') {
+                        clearAmbiguous();
+                        setStatus('secondary', 'Selection cancelled. Ready to scan.');
+                    }
+                });
+
+                resetBtn.addEventListener('click', function () {
+                    if (!confirm('Set Received Qty to 0 on every line so you can count by scanning?')) {
+                        return;
+                    }
+                    clearAmbiguous();
+                    rows.forEach(tr => setReceived(tr, 0));
+                    setStatus('secondary', 'All Received Qty values reset to 0. Scan each unit to count it.');
+                    quickInput.focus();
+                });
+
+                function submitQuickScan() {
+                    const value = quickInput.value;
+                    quickInput.value = '';
+                    if (value.trim()) {
+                        Scanner.unlockAudio();
+                        enqueueScan(value, 'Quick scan');
+                    }
+                    quickInput.focus();
+                }
+
+                quickInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        submitQuickScan();
+                    }
+                });
+                quickBtn.addEventListener('click', submitQuickScan);
+
+                const camera = Scanner.mountCameraScanner({
+                    containerId: 'recvScanViewfinder',
+                    startButtonId: 'recvScanStartBtn',
+                    stopButtonId: 'recvScanStopBtn',
+                    cooldownMs: 1300,
+                    beepOnScan: false,
+                    fps: 10,
+                    qrbox: function (w, h) {
+                        const size = Math.max(140, Math.floor(Math.min(w, h) * 0.7));
+                        return { width: size, height: size };
+                    },
+                    onScan: function (parsed, rawText) {
+                        return enqueueScan(rawText, 'Camera');
+                    },
+                    onError: function (message) {
+                        setStatus('danger', escapeHtml(message));
+                        Scanner.playBeep(false);
+                    },
+                    onStateChange: function (running) {
+                        viewfinderWrap.classList.toggle('is-live', running);
+                        if (running) {
+                            setStatus('info', 'Camera is active. Point it at an incoming batch QR label.');
+                        }
+                    }
+                });
+
+                if (panel) {
+                    panel.addEventListener('hide.bs.collapse', function () { camera.stop(); });
+                }
             })();
         </script>
     }

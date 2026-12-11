@@ -367,6 +367,7 @@ namespace StockLink.Controllers
             var vm = new StocktakeEditCountViewModel
             {
                 StocktakeId = stocktake.Id,
+                FacilityId = stocktake.FacilityId,
                 Code = stocktake.Code,
                 FacilityName = stocktake.Facility?.Name ?? string.Empty,
                 CategoryScope = stocktake.Category?.Name ?? "All Categories",
@@ -384,6 +385,7 @@ namespace StockLink.Controllers
                         ProductName = i.Product?.Name ?? string.Empty,
                         Unit = i.Product?.Unit ?? string.Empty,
                         BatchNumber = i.Batch?.BatchNumber ?? string.Empty,
+                        Barcode = i.Product?.Barcode,
                         ExpiryDate = i.Batch?.ExpiryDate ?? DateOnly.MinValue,
                         UnitCost = i.Batch?.UnitCost ?? 0m,
                         BookQuantity = i.BookQuantity,
@@ -457,6 +459,7 @@ namespace StockLink.Controllers
             if (!ModelState.IsValid)
             {
                 var (valThreshold, pctThreshold) = await LoadVarianceThresholdsAsync();
+                model.FacilityId = stocktake.FacilityId;
                 model.Code = stocktake.Code;
                 model.FacilityName = stocktake.Facility?.Name ?? string.Empty;
                 model.CategoryScope = stocktake.Category?.Name ?? "All Categories";
@@ -477,6 +480,7 @@ namespace StockLink.Controllers
                             ProductName = i.Product?.Name ?? string.Empty,
                             Unit = i.Product?.Unit ?? string.Empty,
                             BatchNumber = i.Batch?.BatchNumber ?? string.Empty,
+                            Barcode = i.Product?.Barcode,
                             ExpiryDate = i.Batch?.ExpiryDate ?? DateOnly.MinValue,
                             UnitCost = i.Batch?.UnitCost ?? 0m,
                             BookQuantity = i.BookQuantity,

@@ -16,27 +16,185 @@
     };
 }
 
-<div class="sl-login-wrap mb-4">
-    <div class="card sl-card">
-        <div class="card-body p-4">
-            <h3 class="sl-title text-center">Sign in to StockLink</h3>
+<style>
+    .sl-auth-shell {
+        max-width: 450px;
+        margin: 2.25rem auto 2rem;
+    }
+
+    .sl-auth-card {
+        overflow: hidden;
+        border-radius: 16px;
+        border: 1px solid rgba(17, 20, 26, 0.12);
+        box-shadow: 0 20px 44px rgba(17, 20, 26, 0.11), 0 4px 12px rgba(17, 20, 26, 0.06);
+        background-color: #ffffff;
+    }
+
+    .sl-auth-banner {
+        position: relative;
+        padding: 1.85rem 1.75rem 1.6rem;
+        text-align: center;
+        background:
+            radial-gradient(125% 110% at 50% 0%, rgba(203, 176, 140, 0.2) 0%, transparent 62%),
+            linear-gradient(145deg, #11141a 0%, #1b212d 100%);
+        border-bottom: 2px solid rgba(203, 176, 140, 0.42);
+    }
+
+    .sl-auth-logo-frame {
+        width: 54px;
+        height: 54px;
+        margin: 0 auto 0.85rem;
+        border-radius: 13px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(145deg, #1d2330 0%, #11141a 100%);
+        border: 1px solid rgba(203, 176, 140, 0.48);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+        .sl-auth-logo-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transform: scale(1.22);
+            transform-origin: center;
+        }
+
+    .sl-auth-logo-fallback {
+        width: 100%;
+        height: 100%;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .sl-auth-brand {
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        margin-bottom: 0.32rem;
+        background: linear-gradient(118deg, #ffffff 0%, #e2e8f0 45%, #cbb08c 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: #f8fafc;
+    }
+
+    .sl-auth-subtitle {
+        font-size: 0.79rem;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        color: #cbd5e1;
+        margin: 0;
+    }
+
+    .sl-auth-body {
+        padding: 1.75rem 1.85rem 1.85rem;
+        background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+    }
+
+    .sl-auth-heading {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #5a6475;
+        margin-bottom: 1.15rem;
+        text-align: center;
+    }
+
+    .sl-auth-body .form-label {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #262e3d;
+        margin-bottom: 0.38rem;
+    }
+
+    .sl-auth-body .form-control {
+        padding: 0.62rem 0.85rem;
+        border-radius: 10px;
+        border: 1px solid #c9d2df;
+        background-color: #f9fafc;
+        transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+        .sl-auth-body .form-control:focus {
+            background-color: #ffffff;
+            border-color: #a68660;
+            box-shadow: 0 0 0 0.24rem rgba(166, 134, 96, 0.2);
+        }
+
+    .sl-auth-submit {
+        padding: 0.68rem 1rem;
+        font-size: 0.95rem;
+        border-radius: 10px;
+    }
+
+    .sl-demo-card {
+        max-width: 780px;
+        border-radius: 14px;
+        border: 1px solid rgba(17, 20, 26, 0.1);
+        box-shadow: 0 10px 28px rgba(17, 20, 26, 0.065), 0 2px 6px rgba(17, 20, 26, 0.04);
+    }
+
+    .sl-code-pill {
+        font-family: var(--sl-font-mono, 'JetBrains Mono', monospace);
+        font-variant-numeric: tabular-nums;
+        display: inline-flex;
+        align-items: center;
+        padding: 0.16rem 0.52rem;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #1e2533;
+        background: linear-gradient(180deg, #f8fafc 0%, #edf1f7 100%);
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+</style>
+
+<div class="sl-auth-shell">
+    <div class="card sl-card sl-auth-card">
+        <div class="sl-auth-banner">
+            <div class="sl-auth-logo-frame">
+                <img src="~/images/stocklink-logo.png"
+                     alt="StockLink"
+                     onerror="if(!this.dataset.triedJpeg){this.dataset.triedJpeg='1';this.src='/images/stocklink-logo.jpeg';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}" />
+                <span class="sl-auth-logo-fallback" style="display:none;" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M7.5 3.2L12.5 6.1V11.8L7.5 8.9V3.2Z" fill="#E2E8F0" />
+                        <path d="M7.5 3.2L2.8 6.1V11.8L7.5 8.9V3.2Z" fill="#94A3B8" />
+                        <path d="M16.5 12.2L21.2 15.1V20.8L16.5 17.9V12.2Z" fill="#CBD5E1" />
+                        <path d="M15.8 6.8C13.6 5.5 9.8 6.3 9.8 8.9C9.8 11.9 14.2 12.1 14.2 15.1C14.2 17.7 10.4 18.5 8.2 17.2" stroke="#CBB08C" stroke-width="2.4" stroke-linecap="round" />
+                    </svg>
+                </span>
+            </div>
+            <div class="sl-auth-brand">StockLink</div>
+            <p class="sl-auth-subtitle">Enterprise Supply Chain &amp; Inventory Intelligence</p>
+        </div>
+
+        <div class="sl-auth-body">
+            <div class="sl-auth-heading">Authorized Personnel Sign In</div>
             <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
-                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
                 <div class="mb-3">
                     <label asp-for="Email" class="form-label"></label>
-                    <input asp-for="Email" class="form-control" autofocus />
-                    <span asp-validation-for="Email" class="text-danger"></span>
+                    <input asp-for="Email" class="form-control" placeholder="name@stocklink.com" autofocus />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
                 </div>
                 <div class="mb-3">
                     <label asp-for="Password" class="form-label"></label>
-                    <input asp-for="Password" class="form-control" />
-                    <span asp-validation-for="Password" class="text-danger"></span>
+                    <input asp-for="Password" class="form-control" placeholder="••••••••••••" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
                 </div>
-                <div class="form-check mb-3">
+                <div class="form-check mb-4">
                     <input asp-for="RememberMe" class="form-check-input" />
-                    <label asp-for="RememberMe" class="form-check-label"></label>
+                    <label asp-for="RememberMe" class="form-check-label small text-muted"></label>
                 </div>
-                <button type="submit" class="btn btn-primary w-100">Sign In</button>
+                <button type="submit" class="btn btn-primary w-100 sl-auth-submit">Sign In to Workspace</button>
             </form>
         </div>
     </div>
@@ -44,32 +202,32 @@
 
 @if (Env.IsDevelopment())
 {
-    <div class="card sl-card mx-auto mb-5" style="max-width: 760px;">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <span class="fw-bold text-primary">Quick Demo Login (GreenMart Chain)</span>
-            <span class="badge bg-secondary">Password: StockLink@@123</span>
+    <div class="card sl-card sl-demo-card mx-auto mb-5">
+        <div class="card-header sl-panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="sl-panel-title">Quick Demo Login (GreenMart Chain)</span>
+            <span class="badge bg-secondary font-monospace">Password: StockLink@@123</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th class="ps-3">Role</th>
-                            <th>Facility</th>
+                            <th class="ps-3 text-nowrap">Role</th>
+                            <th class="text-nowrap">Facility</th>
                             <th>Email</th>
-                            <th class="text-end pe-3">Action</th>
+                            <th class="text-end text-nowrap pe-3">Action</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var acc in demoAccounts)
                         {
                             <tr>
-                                <td class="ps-3"><span class="badge bg-primary">@acc.Role</span></td>
-                                <td><span class="badge bg-light text-dark border">@acc.Facility</span></td>
-                                <td class="font-monospace small">@acc.Email</td>
-                                <td class="text-end pe-3">
+                                <td class="ps-3 text-nowrap"><span class="badge bg-primary">@acc.Role</span></td>
+                                <td class="text-nowrap"><span class="sl-code-pill">@acc.Facility</span></td>
+                                <td class="font-monospace small text-nowrap">@acc.Email</td>
+                                <td class="text-end text-nowrap pe-3">
                                     <button type="button"
-                                            class="btn btn-sm btn-outline-primary"
+                                            class="btn btn-sm btn-outline-primary sl-btn-action-sm"
                                             onclick="fillDemoAccount('@acc.Email')">
                                         Fill
                                     </button>

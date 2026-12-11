@@ -13,6 +13,52 @@
     <a asp-action="Details" asp-route-id="@Model.StocktakeId" class="btn btn-outline-secondary">View Summary</a>
 </div>
 
+<!-- Camera QR / Barcode Scanner (kept outside the form so Enter in the quick-scan box never submits the count sheet) -->
+<div class="card sl-card mb-3">
+    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+        <button class="btn btn-link text-decoration-none fw-semibold p-0" type="button"
+                data-bs-toggle="collapse" data-bs-target="#scannerPanelBody"
+                aria-expanded="true" aria-controls="scannerPanelBody">
+            Camera QR / Barcode Scanner
+        </button>
+        <span class="small text-muted d-none d-md-inline">Each scan adds +1 to the matching lot's Counted Qty</span>
+    </div>
+    <div id="scannerPanelBody" class="collapse show">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <div class="d-flex gap-2 mb-2">
+                        <button type="button" id="scanStartBtn" class="btn btn-sm btn-primary">Start Camera</button>
+                        <button type="button" id="scanStopBtn" class="btn btn-sm btn-outline-danger" disabled>Stop Camera</button>
+                    </div>
+                    <div class="sl-viewfinder-wrap">
+                        <div id="scanViewfinder" class="sl-viewfinder"></div>
+                        <div id="scanViewfinderPlaceholder" class="sl-viewfinder-placeholder small text-muted">
+                            Camera is off. Press <strong>Start Camera</strong> to scan batch QR labels or product barcodes.
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-7">
+                    <label for="quickScanInput" class="form-label small fw-semibold mb-1">Quick Scan (USB scanner or type code + Enter)</label>
+                    <div class="input-group mb-2">
+                        <input type="text" id="quickScanInput" class="form-control font-monospace"
+                               placeholder="SL|PRODUCT|BATCH, barcode, product code or batch number"
+                               autocomplete="off" autocapitalize="off" spellcheck="false" />
+                        <button type="button" id="quickScanBtn" class="btn btn-outline-primary">Add +1</button>
+                    </div>
+                    <div id="scanStatus" class="alert alert-secondary py-2 mb-2" role="status" aria-live="polite">
+                        Ready to scan.
+                    </div>
+                    <div class="small text-muted">
+                        Batch QR labels (<span class="font-monospace">SL|&lt;ProductCode&gt;|&lt;BatchNumber&gt;</span>) always target one exact lot.
+                        If a product barcode matches several lots, the matching rows are highlighted in yellow &mdash; tap the correct batch row to add +1.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <form asp-action="EditCount" method="post">
     <input type="hidden" asp-for="StocktakeId" />
     <div asp-validation-summary="All" class="text-danger mb-3"></div>
@@ -39,17 +85,22 @@
                             <th>Batch Number</th>
                             <th>Expiry</th>
                             <th class="text-end">Book Qty</th>
-                            <th style="width: 135px;">Counted Qty</th>
+                            <th style="width: 190px;">Counted Qty</th>
                             <th class="text-center" style="width: 110px;">Variance</th>
                             <th class="text-end" style="width: 135px;">Variance Value</th>
                             <th class="pe-3" style="width: 240px;">Reason (Required if Variance &ne; 0)</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="countTableBody">
                         @for (var i = 0; i < Model.Items.Count; i++)
                         {
                             var line = Model.Items[i];
                             <tr class="count-row"
+                                data-item-id="@line.ItemId"
+                                data-product-code="@line.ProductCode"
+                                data-product-name="@line.ProductName"
+                                data-batch-number="@line.BatchNumber"
+                                data-barcode="@(line.Barcode ?? string.Empty)"
                                 data-book="@line.BookQuantity"
                                 data-cost="@line.UnitCost.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">
                                 <td class="ps-3">
@@ -61,8 +112,14 @@
                                 <td class="font-monospace small">@line.ExpiryDate.ToString("yyyy-MM-dd")</td>
                                 <td class="text-end fw-semibold">@line.BookQuantity.ToString("N0")</td>
                                 <td>
-                                    <input type="number" name="Items[@i].CountedQuantity" value="@line.CountedQuantity"
-                                           min="0" class="form-control form-control-sm counted-input" required />
+                                    <div class="input-group input-group-sm flex-nowrap">
+                                        <button type="button" class="btn btn-outline-secondary sl-step-btn" data-step="-1"
+                                                aria-label="Decrease counted quantity for @line.ProductCode / @line.BatchNumber">&minus;1</button>
+                                        <input type="number" name="Items[@i].CountedQuantity" value="@line.CountedQuantity"
+                                               min="0" class="form-control form-control-sm text-center counted-input" required />
+                                        <button type="button" class="btn btn-outline-secondary sl-step-btn" data-step="1"
+                                                aria-label="Increase counted quantity for @line.ProductCode / @line.BatchNumber">+1</button>
+                                    </div>
                                 </td>
                                 <td class="text-center fw-bold variance-cell">0</td>
                                 <td class="text-end small var-value-cell">0 VND</td>
@@ -90,7 +147,76 @@
     </div>
 </form>
 
+<style>
+    .sl-viewfinder-wrap {
+        position: relative;
+        max-width: 420px;
+        min-height: 220px;
+        border: 2px dashed #ced4da;
+        border-radius: 0.5rem;
+        background: #f8f9fa;
+        overflow: hidden;
+    }
+
+    .sl-viewfinder-wrap.is-live {
+        border-style: solid;
+        border-color: #0d6efd;
+        background: #000;
+    }
+
+    .sl-viewfinder {
+        width: 100%;
+    }
+
+    .sl-viewfinder video {
+        display: block;
+        width: 100% !important;
+        height: auto !important;
+    }
+
+    .sl-viewfinder-placeholder {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 1rem;
+    }
+
+    .sl-viewfinder-wrap.is-live .sl-viewfinder-placeholder {
+        display: none;
+    }
+
+    .count-row .sl-step-btn {
+        min-width: 2.4rem;
+        font-weight: 600;
+    }
+
+    /* Green flash for a successful scan increment. */
+    @@keyframes slScanHit {
+        0%, 55% { box-shadow: inset 0 0 0 9999px rgba(25, 135, 84, 0.45); }
+        100% { box-shadow: inset 0 0 0 9999px rgba(25, 135, 84, 0); }
+    }
+
+    tr.sl-scan-hit > td {
+        animation: slScanHit 1.8s ease-out;
+    }
+
+    /* Yellow highlight while waiting for the user to pick one of several matching lots. */
+    tr.sl-scan-ambiguous > td {
+        box-shadow: inset 0 0 0 9999px rgba(255, 193, 7, 0.4) !important;
+        cursor: pointer;
+    }
+
+    tr.sl-scan-ambiguous > td:first-child {
+        border-left: 4px solid #ffc107;
+    }
+</style>
+
 @section Scripts {
+    <script src="~/lib/html5-qrcode/html5-qrcode.min.js" asp-append-version="true"></script>
+    <script src="~/js/stocklink-scanner.js" asp-append-version="true"></script>
     <script>
         (function () {
             const valThreshold = @Model.ValueThreshold.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
@@ -161,6 +287,332 @@
                 tr.querySelector('.counted-input').addEventListener('input', recalcAll);
             });
             recalcAll();
+        })();
+    </script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const facilityId = @Model.FacilityId;
+            const Scanner = window.StockLinkScanner;
+
+            const tbody = document.getElementById('countTableBody');
+            const rows = Array.from(document.querySelectorAll('.count-row'));
+            const statusEl = document.getElementById('scanStatus');
+            const quickInput = document.getElementById('quickScanInput');
+            const quickBtn = document.getElementById('quickScanBtn');
+            const viewfinderWrap = document.querySelector('.sl-viewfinder-wrap');
+            const panelBody = document.getElementById('scannerPanelBody');
+
+            // ---------- Helpers ----------
+
+            const norm = (s) => (s === null || s === undefined) ? '' : String(s).trim().toUpperCase();
+
+            function escapeHtml(value) {
+                return String(value === null || value === undefined ? '' : value)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function setStatus(type, html) {
+                statusEl.className = 'alert alert-' + type + ' py-2 mb-2';
+                statusEl.innerHTML = html;
+            }
+
+            function rowInfo(tr) {
+                return {
+                    productCode: tr.dataset.productCode || '',
+                    productName: tr.dataset.productName || '',
+                    batchNumber: tr.dataset.batchNumber || '',
+                    barcode: tr.dataset.barcode || '',
+                    book: parseInt(tr.dataset.book || '0', 10)
+                };
+            }
+
+            function getCounted(tr) {
+                const v = parseInt(tr.querySelector('.counted-input').value || '0', 10);
+                return isNaN(v) ? 0 : v;
+            }
+
+            /** Changes Counted Qty by delta (never below 0) and fires input/change so variance recalculates. */
+            function stepRow(tr, delta) {
+                const input = tr.querySelector('.counted-input');
+                const next = Math.max(0, getCounted(tr) + delta);
+                input.value = String(next);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                return next;
+            }
+
+            function flashRow(tr) {
+                tr.classList.remove('sl-scan-hit');
+                void tr.offsetWidth; // restart the CSS animation
+                tr.classList.add('sl-scan-hit');
+            }
+
+            function scrollToRow(tr) {
+                tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            // ---------- Ambiguous (multi-lot) selection state ----------
+
+            let ambiguousRows = [];
+
+            function clearAmbiguous() {
+                ambiguousRows.forEach(tr => tr.classList.remove('sl-scan-ambiguous'));
+                ambiguousRows = [];
+            }
+
+            function markAmbiguous(matchRows, scannedCode) {
+                clearAmbiguous();
+                ambiguousRows = matchRows.slice();
+                ambiguousRows.forEach(tr => tr.classList.add('sl-scan-ambiguous'));
+                scrollToRow(ambiguousRows[0]);
+
+                const first = rowInfo(ambiguousRows[0]);
+                const sameProduct = ambiguousRows.every(tr => norm(tr.dataset.productCode) === norm(first.productCode));
+                const what = sameProduct
+                    ? `<strong>${escapeHtml(first.productCode)}</strong> &mdash; ${escapeHtml(first.productName)}`
+                    : 'several products';
+
+                setStatus('warning',
+                    `<strong>Multiple lots match</strong> <span class="font-monospace">${escapeHtml(scannedCode)}</span>: ` +
+                    `${ambiguousRows.length} batches of ${what} are on this sheet. ` +
+                    `<strong>Tap the specific batch row</strong> highlighted in yellow to add +1 ` +
+                    `(or scan its batch QR label). ` +
+                    `<button type="button" class="btn btn-sm btn-outline-dark py-0 ms-1" id="scanCancelAmbiguous">Cancel</button>`);
+                Scanner.playBeep(false);
+            }
+
+            // ---------- Successful increment ----------
+
+            function confirmIncrement(tr, sourceLabel) {
+                clearAmbiguous();
+                const counted = stepRow(tr, 1);
+                const info = rowInfo(tr);
+                scrollToRow(tr);
+                flashRow(tr);
+                Scanner.playBeep(true);
+
+                setStatus('success',
+                    `<strong>+1</strong> ${escapeHtml(info.productCode)} &mdash; ${escapeHtml(info.productName)} ` +
+                    `&bull; Batch <span class="font-monospace fw-bold">${escapeHtml(info.batchNumber)}</span> ` +
+                    `&rarr; Counted <strong>${counted.toLocaleString('en-US')}</strong> ` +
+                    `<span class="text-muted">(Book ${info.book.toLocaleString('en-US')})</span>` +
+                    (sourceLabel ? ` <span class="badge bg-light text-dark border ms-1">${escapeHtml(sourceLabel)}</span>` : ''));
+            }
+
+            // ---------- Matching ----------
+
+            /** Matches a scan against the lot rows rendered on this sheet. */
+            function matchLocalRows(parsed) {
+                if (parsed.isBatchQr) {
+                    const pc = norm(parsed.productCode);
+                    const bn = norm(parsed.batchNumber);
+                    if (pc && bn) {
+                        return rows.filter(tr => norm(tr.dataset.productCode) === pc && norm(tr.dataset.batchNumber) === bn);
+                    }
+                    if (pc) {
+                        return rows.filter(tr => norm(tr.dataset.productCode) === pc);
+                    }
+                    if (bn) {
+                        return rows.filter(tr => norm(tr.dataset.batchNumber) === bn);
+                    }
+                    return [];
+                }
+
+                const code = norm(parsed.raw);
+                if (!code) {
+                    return [];
+                }
+
+                // An exact batch-number hit identifies one lot more precisely than a product code / barcode.
+                const byBatch = rows.filter(tr => norm(tr.dataset.batchNumber) === code);
+                if (byBatch.length === 1) {
+                    return byBatch;
+                }
+
+                return rows.filter(tr =>
+                    norm(tr.dataset.batchNumber) === code ||
+                    norm(tr.dataset.productCode) === code ||
+                    (tr.dataset.barcode && norm(tr.dataset.barcode) === code));
+            }
+
+            /** Maps /api/inventory/lookup lots (productCode + batchNumber) onto rows of this sheet. */
+            function matchRowsFromLookup(lookup) {
+                const lots = lookup && (lookup.lots || lookup.Lots);
+                if (!Array.isArray(lots) || !lots.length) {
+                    return [];
+                }
+                const found = new Set();
+                lots.forEach(lot => {
+                    const pc = norm(lot.productCode || lot.ProductCode);
+                    const bn = norm(lot.batchNumber || lot.BatchNumber);
+                    rows.forEach(tr => {
+                        if (norm(tr.dataset.productCode) === pc && norm(tr.dataset.batchNumber) === bn) {
+                            found.add(tr);
+                        }
+                    });
+                });
+                return rows.filter(tr => found.has(tr));
+            }
+
+            function describeLookupMiss(lookup) {
+                const lots = lookup && (lookup.lots || lookup.Lots);
+                if (Array.isArray(lots) && lots.length) {
+                    const lot = lots[0];
+                    const name = lot.productName || lot.ProductName || '';
+                    const pc = lot.productCode || lot.ProductCode || '';
+                    const bn = lot.batchNumber || lot.BatchNumber || '';
+                    return ` It exists in inventory as <strong>${escapeHtml(pc)}</strong> ${escapeHtml(name)}` +
+                        (lots.length === 1 ? ` (batch <span class="font-monospace">${escapeHtml(bn)}</span>)` : ` (${lots.length} lots)`) +
+                        `, but that lot is not part of this stocktake's scope.`;
+                }
+                return '';
+            }
+
+            // ---------- Scan pipeline ----------
+
+            async function processScan(rawText, sourceLabel) {
+                const parsed = Scanner.parseCode(rawText);
+                if (!parsed.raw) {
+                    return;
+                }
+
+                // Query the server in parallel; the rows on this sheet stay the source of truth.
+                const lookupPromise = Scanner.lookupInventory(parsed.raw, facilityId);
+
+                let matches = matchLocalRows(parsed);
+
+                if (matches.length === 0) {
+                    setStatus('info', `Looking up <span class="font-monospace">${escapeHtml(parsed.raw)}</span>&hellip;`);
+                    const lookup = await lookupPromise;
+                    matches = matchRowsFromLookup(lookup);
+
+                    if (matches.length === 0) {
+                        clearAmbiguous();
+                        setStatus('danger',
+                            `<strong>No matching lot on this stocktake sheet</strong> for ` +
+                            `<span class="font-monospace">${escapeHtml(parsed.raw)}</span>.` +
+                            describeLookupMiss(lookup) +
+                            ` Check the label or count this item separately.`);
+                        Scanner.playBeep(false);
+                        return;
+                    }
+                }
+
+                if (matches.length === 1) {
+                    confirmIncrement(matches[0], sourceLabel);
+                } else {
+                    markAmbiguous(matches, parsed.raw);
+                }
+            }
+
+            // Process scans strictly one at a time (fast USB scanners can fire several in a row).
+            let queue = Promise.resolve();
+            function enqueueScan(rawText, sourceLabel) {
+                queue = queue
+                    .then(() => processScan(rawText, sourceLabel))
+                    .catch(err => {
+                        console.error('Scan processing failed:', err);
+                        setStatus('danger', 'Something went wrong while processing the scan. Please try again.');
+                        Scanner.playBeep(false);
+                    });
+                return queue;
+            }
+
+            if (!Scanner) {
+                setStatus('danger', 'Scanner helper (~/js/stocklink-scanner.js) failed to load. Use the &minus;1 / +1 buttons instead.');
+                return;
+            }
+
+            // ---------- Row interactions: step buttons + tap-to-pick ----------
+
+            tbody.addEventListener('click', function (e) {
+                const tr = e.target.closest('tr.count-row');
+                if (!tr) {
+                    return;
+                }
+
+                const stepBtn = e.target.closest('.sl-step-btn');
+                if (stepBtn) {
+                    const delta = parseInt(stepBtn.dataset.step || '0', 10);
+                    if (tr.classList.contains('sl-scan-ambiguous') && delta > 0) {
+                        confirmIncrement(tr, 'Picked');
+                        return;
+                    }
+                    stepRow(tr, delta);
+                    return;
+                }
+
+                // Tapping a highlighted (ambiguous) row picks that batch; ignore taps on form controls.
+                if (tr.classList.contains('sl-scan-ambiguous') && !e.target.closest('input, button, a, select, textarea, label')) {
+                    confirmIncrement(tr, 'Picked');
+                }
+            });
+
+            statusEl.addEventListener('click', function (e) {
+                if (e.target && e.target.id === 'scanCancelAmbiguous') {
+                    clearAmbiguous();
+                    setStatus('secondary', 'Selection cancelled. Ready to scan.');
+                }
+            });
+
+            // ---------- Quick scan input (USB scanner / manual entry) ----------
+
+            function submitQuickScan() {
+                const value = quickInput.value;
+                quickInput.value = '';
+                if (value.trim()) {
+                    Scanner.unlockAudio();
+                    enqueueScan(value, 'Quick scan');
+                }
+                quickInput.focus();
+            }
+
+            quickInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitQuickScan();
+                }
+            });
+            quickBtn.addEventListener('click', submitQuickScan);
+
+            // ---------- Camera scanner ----------
+
+            const camera = Scanner.mountCameraScanner({
+                containerId: 'scanViewfinder',
+                startButtonId: 'scanStartBtn',
+                stopButtonId: 'scanStopBtn',
+                cooldownMs: 1300,
+                beepOnScan: false, // this page plays its own success / warning tones
+                fps: 10,
+                qrbox: function (w, h) {
+                    const size = Math.max(150, Math.floor(Math.min(w, h) * 0.7));
+                    return { width: size, height: size };
+                },
+                onScan: function (parsed, rawText) {
+                    return enqueueScan(rawText, 'Camera');
+                },
+                onError: function (message) {
+                    setStatus('danger', escapeHtml(message));
+                    Scanner.playBeep(false);
+                },
+                onStateChange: function (running) {
+                    viewfinderWrap.classList.toggle('is-live', running);
+                    if (running) {
+                        setStatus('info', 'Camera is active. Point it at a batch QR label or product barcode.');
+                    }
+                }
+            });
+
+            // Release the camera when the scanner panel is collapsed.
+            if (panelBody) {
+                panelBody.addEventListener('hide.bs.collapse', function () {
+                    camera.stop();
+                });
+            }
         })();
     </script>
 }
