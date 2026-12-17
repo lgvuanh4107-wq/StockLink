@@ -141,19 +141,6 @@ namespace StockLink.Data
                 IsActive = true
             };
 
-            var dcSouth = new Facility
-            {
-                Code = "DC-SOUTH",
-                Name = "Southern Distribution Center",
-                Type = FacilityType.DistributionCenter,
-                Province = "Binh Duong",
-                Region = Region.South,
-                Address = "Song Than 2 Industrial Park, Di An, Binh Duong",
-                HasChilledStorage = true,
-                HasFrozenStorage = true,
-                IsActive = true
-            };
-
             var smTn = new Facility
             {
                 Code = "SM-TN01",
@@ -180,59 +167,7 @@ namespace StockLink.Data
                 IsActive = true
             };
 
-            var smHp = new Facility
-            {
-                Code = "SM-HP01",
-                Name = "GreenMart Hai Phong",
-                Type = FacilityType.Supermarket,
-                Province = "Hai Phong",
-                Region = Region.North,
-                Address = "20 Le Hong Phong, Ngo Quyen, Hai Phong",
-                HasChilledStorage = true,
-                HasFrozenStorage = false,
-                IsActive = true
-            };
-
-            var smDn = new Facility
-            {
-                Code = "SM-DN01",
-                Name = "GreenMart Da Nang",
-                Type = FacilityType.Supermarket,
-                Province = "Da Nang",
-                Region = Region.Central,
-                Address = "255 Hung Vuong, Thanh Khe, Da Nang",
-                HasChilledStorage = true,
-                HasFrozenStorage = true,
-                IsActive = true
-            };
-
-            var smHcm = new Facility
-            {
-                Code = "SM-HCM01",
-                Name = "GreenMart Ho Chi Minh District 1",
-                Type = FacilityType.Supermarket,
-                Province = "Ho Chi Minh City",
-                Region = Region.South,
-                Address = "72 Le Thanh Ton, District 1, Ho Chi Minh City",
-                HasChilledStorage = true,
-                HasFrozenStorage = true,
-                IsActive = true
-            };
-
-            var smCt = new Facility
-            {
-                Code = "SM-CT01",
-                Name = "GreenMart Can Tho",
-                Type = FacilityType.Supermarket,
-                Province = "Can Tho",
-                Region = Region.South,
-                Address = "209 Ba Thang Hai, Ninh Kieu, Can Tho",
-                HasChilledStorage = true,
-                HasFrozenStorage = false,
-                IsActive = true
-            };
-
-            db.Facilities.AddRange(dcNorth, dcSouth, smTn, smHn, smHp, smDn, smHcm, smCt);
+            db.Facilities.AddRange(dcNorth, smTn, smHn);
             await db.SaveChangesAsync();
 
             if (!await db.TransitTimes.AnyAsync())
@@ -241,10 +176,7 @@ namespace StockLink.Data
                 {
                     (dcNorth, smTn, 0.5m),
                     (dcNorth, smHn, 0.5m),
-                    (dcNorth, smHp, 1.0m),
-                    (smHn, smTn, 0.5m),
-                    (smHp, smTn, 1.0m),
-                    (smHn, smHp, 1.0m)
+                    (smHn, smTn, 0.5m)
                 };
 
                 foreach (var (a, b, days) in pairs)
@@ -861,7 +793,7 @@ namespace StockLink.Data
             db.Batches.AddRange(batches);
             await db.SaveChangesAsync();
 
-            // ----- B. Seed StockLots Across All 8 Facilities -----
+            // ----- B. Seed StockLots Across All 3 Northern Facilities -----
             var stockLots = new List<StockLot>();
             var lotKeys = new HashSet<(int FacilityId, int BatchId)>();
 
@@ -881,33 +813,25 @@ namespace StockLink.Data
                 });
             }
 
-            // Primary Demo Scenario: NDL-001 across Northern facilities + rest of chain
+            // Primary Demo Scenario: NDL-001 across Northern facilities (DC-NORTH, SM-HN01, SM-TN01)
             AddLot(facilitiesByCode["SM-TN01"], ndlBatchOld, 8);        // Critical shortage at Thai Nguyen (8 boxes total)
             AddLot(facilitiesByCode["DC-NORTH"], ndlBatchOld, 250);     // Surplus DC-NORTH (650 total across 2 batches)
             AddLot(facilitiesByCode["DC-NORTH"], ndlBatchNew, 400);
             AddLot(facilitiesByCode["SM-HN01"], ndlBatchNew, 280);      // Surplus SM-HN01 (320 total)
             AddLot(facilitiesByCode["SM-HN01"], ndlBatchNear, 40);
-            AddLot(facilitiesByCode["SM-HP01"], ndlBatchNew, 280);      // Surplus SM-HP01 (280 total)
-            AddLot(facilitiesByCode["DC-SOUTH"], ndlBatchNew, 500);
-            AddLot(facilitiesByCode["SM-DN01"], ndlBatchNew, 120);
-            AddLot(facilitiesByCode["SM-HCM01"], ndlBatchNew, 180);
-            AddLot(facilitiesByCode["SM-CT01"], ndlBatchNew, 90);
 
-            // Intentional low-stock / out-of-stock overrides at specific supermarkets
+            // Intentional low-stock / out-of-stock overrides at Northern supermarkets (HN & TN)
             var lowOrZeroOverrides = new Dictionary<(string FacilityCode, string ProductCode), int>
             {
                 [("SM-TN01", "BEV-001")] = 5,
                 [("SM-TN01", "RIC-001")] = 6,
                 [("SM-TN01", "FRS-003")] = 0,
+                [("SM-HN01", "CND-001")] = 14,
                 [("SM-HN01", "FRS-002")] = 4,
-                [("SM-HN01", "CND-003")] = 0,
-                [("SM-HP01", "DRY-001")] = 5,
-                [("SM-DN01", "NDL-002")] = 0,
-                [("SM-DN01", "BEV-002")] = 6,
-                [("SM-CT01", "RIC-002")] = 5
+                [("SM-HN01", "CND-003")] = 0
             };
 
-            // Other 19 products across all 8 facilities (respecting storage compatibility)
+            // Other 19 products across all 3 Northern facilities (respecting storage compatibility)
             foreach (var facility in facilities.OrderBy(f => f.Code))
             {
                 foreach (var product in products.Where(p => p.Code != "NDL-001").OrderBy(p => p.Code))
@@ -1089,6 +1013,146 @@ namespace StockLink.Data
 
             db.StockMovements.AddRange(movements);
             await db.SaveChangesAsync();
+
+            // ----- D. Seed Northern Inter-Facility Transfers (DC-NORTH -> SM-HN01 & SM-TN01) -----
+            if (!await db.TransferOrders.AnyAsync())
+            {
+                var dcNorthFac = facilitiesByCode["DC-NORTH"];
+                var smHnFac = facilitiesByCode["SM-HN01"];
+                var smTnFac = facilitiesByCode["SM-TN01"];
+
+                var mgrHnId = (await userManager.FindByEmailAsync("mgr.hn@stocklink.com"))?.Id ?? fallbackUserId;
+                var mgrTnId = (await userManager.FindByEmailAsync("mgr.tn@stocklink.com"))?.Id ?? fallbackUserId;
+                var staffDcId = (await userManager.FindByEmailAsync("staff.dcnorth@stocklink.com"))?.Id ?? fallbackUserId;
+
+                var ricProduct = productsByCode["RIC-001"];
+                var ricBatch = primaryBatchByProductCode["RIC-001"];
+                var bevProduct = productsByCode["BEV-001"];
+
+                var trfInTransitCreated = DateTime.UtcNow.AddHours(-18);
+                var trfInTransitApproved = DateTime.UtcNow.AddHours(-16);
+                var trfInTransitShipped = DateTime.UtcNow.AddHours(-5);
+
+                // 1. In-Transit transfer (DC-NORTH -> SM-HN01) ready for receiving & QR scan testing
+                var trfInTransit = new TransferOrder
+                {
+                    Code = $"TRF-{today.AddDays(-1):yyyyMMdd}-0001",
+                    FromFacilityId = dcNorthFac.Id,
+                    ToFacilityId = smHnFac.Id,
+                    IsUrgent = false,
+                    Reason = "Scheduled Northern DC replenishment for GreenMart Hanoi",
+                    CarrierName = "GreenMart Northern Fleet",
+                    VehiclePlate = "29C-886.12",
+                    Status = TransferOrderStatus.InTransit,
+                    CreatedById = mgrHnId,
+                    CreatedAt = trfInTransitCreated,
+                    ApprovedById = fallbackUserId,
+                    ApprovedAt = trfInTransitApproved,
+                    ShippedById = staffDcId,
+                    ShippedAt = trfInTransitShipped,
+                    Items =
+                    {
+                        new TransferOrderItem
+                        {
+                            ProductId = ricProduct.Id,
+                            BatchId = ricBatch.Id,
+                            RequestedQuantity = 30,
+                            ShippedQuantity = 30
+                        }
+                    }
+                };
+
+                // 2. Pending-Approval urgent transfer (DC-NORTH -> SM-TN01) for Maker-Checker dashboard workflow
+                var trfPendingCreated = DateTime.UtcNow.AddHours(-2);
+                var trfPending = new TransferOrder
+                {
+                    Code = $"TRF-{today:yyyyMMdd}-0001",
+                    FromFacilityId = dcNorthFac.Id,
+                    ToFacilityId = smTnFac.Id,
+                    IsUrgent = true,
+                    Reason = "Urgent replenishment for Thai Nguyen low mineral water stock",
+                    Status = TransferOrderStatus.PendingApproval,
+                    CreatedById = mgrTnId,
+                    CreatedAt = trfPendingCreated,
+                    Items =
+                    {
+                        new TransferOrderItem
+                        {
+                            ProductId = bevProduct.Id,
+                            RequestedQuantity = 40
+                        }
+                    }
+                };
+
+                db.TransferOrders.AddRange(trfInTransit, trfPending);
+                await db.SaveChangesAsync();
+
+                var dcRicQtyAfter = stockLotQtyByKey.TryGetValue((dcNorthFac.Id, ricBatch.Id), out var dcRicOnHand)
+                    ? dcRicOnHand
+                    : 200;
+
+                db.StockMovements.Add(new StockMovement
+                {
+                    FacilityId = dcNorthFac.Id,
+                    ProductId = ricProduct.Id,
+                    BatchId = ricBatch.Id,
+                    MovementType = MovementType.TransferOut,
+                    QuantityChange = -30,
+                    QuantityBefore = dcRicQtyAfter + 30,
+                    QuantityAfter = dcRicQtyAfter,
+                    DocumentType = nameof(TransferOrder),
+                    DocumentId = trfInTransit.Id,
+                    DocumentCode = trfInTransit.Code,
+                    CreatedById = staffDcId,
+                    CreatedAt = trfInTransitShipped,
+                    Note = $"Transferred to {smHnFac.Code}"
+                });
+
+                db.DocumentStatusLogs.AddRange(
+                    new DocumentStatusLog
+                    {
+                        DocumentType = nameof(TransferOrder),
+                        DocumentId = trfInTransit.Id,
+                        FromStatus = "New",
+                        ToStatus = TransferOrderStatus.PendingApproval.ToString(),
+                        ChangedById = mgrHnId,
+                        ChangedAt = trfInTransitCreated,
+                        Note = "Created and submitted for Supply Chain Manager approval."
+                    },
+                    new DocumentStatusLog
+                    {
+                        DocumentType = nameof(TransferOrder),
+                        DocumentId = trfInTransit.Id,
+                        FromStatus = TransferOrderStatus.PendingApproval.ToString(),
+                        ToStatus = TransferOrderStatus.Approved.ToString(),
+                        ChangedById = fallbackUserId,
+                        ChangedAt = trfInTransitApproved,
+                        Note = "Approved and reserved stock lots in FEFO order."
+                    },
+                    new DocumentStatusLog
+                    {
+                        DocumentType = nameof(TransferOrder),
+                        DocumentId = trfInTransit.Id,
+                        FromStatus = TransferOrderStatus.Approved.ToString(),
+                        ToStatus = TransferOrderStatus.InTransit.ToString(),
+                        ChangedById = staffDcId,
+                        ChangedAt = trfInTransitShipped,
+                        Note = $"Shipped 30 unit(s) to {smHnFac.Code}. Carrier: {trfInTransit.CarrierName}, Plate: {trfInTransit.VehiclePlate}."
+                    },
+                    new DocumentStatusLog
+                    {
+                        DocumentType = nameof(TransferOrder),
+                        DocumentId = trfPending.Id,
+                        FromStatus = "New",
+                        ToStatus = TransferOrderStatus.PendingApproval.ToString(),
+                        ChangedById = mgrTnId,
+                        ChangedAt = trfPendingCreated,
+                        Note = "Created and submitted for Supply Chain Manager approval."
+                    }
+                );
+
+                await db.SaveChangesAsync();
+            }
         }
     }
 }

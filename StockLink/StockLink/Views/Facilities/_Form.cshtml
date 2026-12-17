@@ -25,7 +25,13 @@
     </div>
     <div class="col-md-4 mb-3">
         <label asp-for="Region" class="form-label"></label>
-        <select asp-for="Region" asp-items="Html.GetEnumSelectList<Region>()" class="form-select"></select>
+        <select asp-for="Region" class="form-select">
+            <option value="@Region.North">North (Northern Network)</option>
+            @if (Model != null && Model.Region != Region.North)
+            {
+                <option value="@Model.Region">@Model.Region</option>
+            }
+        </select>
         <span asp-validation-for="Region" class="text-danger"></span>
     </div>
 </div>

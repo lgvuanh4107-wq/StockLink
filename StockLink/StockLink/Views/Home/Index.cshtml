@@ -106,7 +106,7 @@
                 <div class="card-body">
                     <div class="sl-kpi-label">Active Facilities</div>
                     <div class="sl-kpi-value">@Model.ActiveFacilitiesCount</div>
-                    <div class="sl-kpi-sub">DCs &amp; retail supermarkets</div>
+                    <div class="sl-kpi-sub">Northern DC &amp; HN / TN supermarkets</div>
                 </div>
             </div>
         </div>
@@ -412,11 +412,14 @@ else if (Model.Mode == DashboardViewMode.FacilityScoped)
 else
 {
     <!-- ==================== A. CHAIN-WIDE DASHBOARD (SCM & ACCOUNTANT) ==================== -->
+    var activeDcCount = Model.FacilitySummaries.Count(f => f.Type == FacilityType.DistributionCenter);
+    var activeSmCount = Model.FacilitySummaries.Count(f => f.Type == FacilityType.Supermarket);
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="sl-title mb-1">GreenMart Supply Chain Control Tower</h2>
             <div class="text-muted small">
-                Chain-wide dynamic demand &amp; stock health analytics &bull; Reference Date (VN): <strong class="sl-tabular">@Model.Today.ToString("yyyy-MM-dd")</strong>
+                Northern network (DC-NORTH, HN &amp; TN) &bull; Dynamic demand &amp; stock health analytics &bull; Reference Date (VN): <strong class="sl-tabular">@Model.Today.ToString("yyyy-MM-dd")</strong>
             </div>
         </div>
         @if (CurrentUser.IsSupplyChainManager)
@@ -441,7 +444,7 @@ else
                 <div class="card-body">
                     <div class="sl-kpi-label">Active Facilities</div>
                     <div class="sl-kpi-value">@Model.ActiveFacilitiesCount</div>
-                    <div class="sl-kpi-sub">2 DCs &bull; @(Math.Max(0, Model.ActiveFacilitiesCount - 2)) Supermarkets</div>
+                    <div class="sl-kpi-sub">@activeDcCount @(activeDcCount == 1 ? "DC" : "DCs") &bull; @activeSmCount @(activeSmCount == 1 ? "Supermarket" : "Supermarkets")</div>
                 </div>
             </div>
         </div>
